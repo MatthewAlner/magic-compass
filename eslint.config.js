@@ -1,6 +1,7 @@
 // @ts-check
 const ionic = require('@ionic/eslint-config/recommended');
 const angular = require('angular-eslint');
+const prettier = require('eslint-config-prettier/flat');
 const { defineConfig } = require('eslint/config');
 
 module.exports = defineConfig([
@@ -13,6 +14,7 @@ module.exports = defineConfig([
     extends: [angular.configs.tsRecommended],
     processor: angular.processInlineTemplates,
     rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
       '@angular-eslint/directive-selector': [
         'error',
         {
@@ -42,4 +44,6 @@ module.exports = defineConfig([
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},
   },
+  // Keep last: turns off any rule above that would fight Prettier's formatting.
+  prettier,
 ]);

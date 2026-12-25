@@ -1,0 +1,29 @@
+# Commits check only the staged files, so they stay quick. Pushes check the whole project.
+pre-commit:
+  # In order, not in parallel: both jobs rewrite files, and Prettier must go last.
+  piped: true
+  jobs:
+    - name: eslint
+      glob: '*.{ts,html}'
+      run: bunx --no-install eslint --fix --max-warnings 0 --no-warn-ignored {staged_files}
+      stage_fixed: true
+    - name: prettier
+      run: bunx --no-install prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+# Lefthook skips a push job when it finds no changed files, and deleted files don't count, so a
+# delete-only push would go unchecked. The fixed `files` list stops that. It only takes effect if
+# `run` mentions {files}, which is why each command ends in a shell comment. Keep the quotes: YAML
+# would otherwise drop the comment.
+pre-push:
+  parallel: true
+  jobs:
+    - name: lint
+      files: echo package.json
+      run: 'bun run lint # {files}'
+    - name: unit tests
+      files: echo package.json
+      run: 'bun run test:unit # {files}'
+    - name: e2e tests
+      files: echo package.json
+      run: 'bun run test:e2e # {files}'

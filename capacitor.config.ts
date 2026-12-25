@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'io.ionic.starter',
-  appName: 'magic-compass',
-  webDir: 'www'
+  appId: 'com.matthewalner.magiccompass',
+  appName: 'Magic Compass',
+  webDir: 'www',
 };
 
 export default config;
