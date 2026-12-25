@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://localhost:4200';
+// Not ng serve's default port, and never a reused server: a dev server left running from another
+// checkout would let these tests pass against the wrong code.
+const port = 4300;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,9 +22,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'bun run start --port 4200',
+    command: `bun run start --port ${port}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    reuseExistingServer: false,
+    timeout: 60_000,
   },
 });

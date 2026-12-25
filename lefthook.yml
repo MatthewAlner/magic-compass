@@ -11,12 +11,19 @@ pre-commit:
       run: bunx --no-install prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
 
+# Lefthook skips a push job when it finds no changed files, and deleted files don't count, so a
+# delete-only push would go unchecked. The fixed `files` list stops that. It only takes effect if
+# `run` mentions {files}, which is why each command ends in a shell comment. Keep the quotes: YAML
+# would otherwise drop the comment.
 pre-push:
   parallel: true
   jobs:
     - name: lint
-      run: bun run lint
+      files: echo package.json
+      run: 'bun run lint # {files}'
     - name: unit tests
-      run: bun run test:unit
+      files: echo package.json
+      run: 'bun run test:unit # {files}'
     - name: e2e tests
-      run: bun run test:e2e
+      files: echo package.json
+      run: 'bun run test:e2e # {files}'
