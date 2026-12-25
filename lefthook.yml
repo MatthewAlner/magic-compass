@@ -1,0 +1,22 @@
+# Commits check only the staged files, so they stay quick. Pushes check the whole project.
+pre-commit:
+  # In order, not in parallel: both jobs rewrite files, and Prettier must go last.
+  piped: true
+  jobs:
+    - name: eslint
+      glob: '*.{ts,html}'
+      run: bunx --no-install eslint --fix --max-warnings 0 --no-warn-ignored {staged_files}
+      stage_fixed: true
+    - name: prettier
+      run: bunx --no-install prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: lint
+      run: bun run lint
+    - name: unit tests
+      run: bun run test:unit
+    - name: e2e tests
+      run: bun run test:e2e
