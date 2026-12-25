@@ -4,7 +4,7 @@ A free novelty phone app: a realistic compass that points to the nearest Disney 
 
 ## Product constraints
 
-- **Stay clear of Disney's trademarks.** The app is called Magic Compass, not Disney Compass, to avoid legal trouble. Don't use Disney logos, fonts, characters or artwork, and don't put Disney in the app's name, icon or ID. How to refer to the parks in the app is still undecided, so ask before adding park names to the UI or store listing.
+- **Stay clear of Disney's trademarks.** The app is called Magic Compass, not Disney Compass, to avoid legal trouble. Don't use Disney logos, fonts, characters or artwork, and don't put Disney in the app's name, icon or ID. Refer to parks by place name only, such as "Paris" or "Anaheim", in both the UI and the store listing.
 - **It's free.** Don't add payments.
 - **`reference_images/` is local only.** The photos belong to other people and this repo is public. Use them for inspiration, and never commit them or ship them in the app.
 
