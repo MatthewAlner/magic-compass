@@ -13,10 +13,12 @@
         "@angular/router": "22.3.3",
         "@capacitor/app": "9.0.3",
         "@capacitor/core": "9.2.1",
+        "@capacitor/geolocation": "9.0.1",
         "@capacitor/haptics": "9.0.0",
         "@capacitor/keyboard": "9.0.0",
         "@capacitor/preferences": "9.0.3",
         "@capacitor/status-bar": "9.0.3",
+        "@capgo/capacitor-compass": "9.0.2",
         "@ionic/angular": "^9.0.0",
         "ionicons": "^8.1.0",
         "rxjs": "~7.8.0",
@@ -128,6 +130,8 @@
 
     "@capacitor/core": ["@capacitor/core@9.2.1", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-yckk7ImcP0zO3Ic9bK1SMx32YN8l86Hkfd69a5jBYtwPjfjjsEWrk37vukJLw/15jrUyKkbSvEZ5IHxbXPO8+w=="],
 
+    "@capacitor/geolocation": ["@capacitor/geolocation@9.0.1", "", { "dependencies": { "@capacitor/synapse": "^1.0.4" }, "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-x9fbPSl3VxjW0iyRcJydcpJPMzRYItnm9Cgwfd4a0v/NCm81uc7RRWGBes/qkJE/OKG0FNe39eRc5Bi/SUg/EA=="],
+
     "@capacitor/haptics": ["@capacitor/haptics@9.0.0", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-WQCYaUm8Mq84JeB7vhfnChZuNjSZsTMa8hYRNhsEVwPKCuToMx3kKe3E2l6p21PjA1eeaEpbG2WXIf3uXjhIbw=="],
 
     "@capacitor/keyboard": ["@capacitor/keyboard@9.0.0", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-A/JPuJgqAlBVvcN6e/xVcblVMmzq7GWyPE3/bd4SrnpOs9w+M22MHPV0qMuv61+xQRLcm17bQDWh0rXShvnpTw=="],
@@ -135,6 +139,10 @@
     "@capacitor/preferences": ["@capacitor/preferences@9.0.3", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-osnNB4vdpMF8bqiicvm1eZ7Aujhky0yO/XzKtEplluYU7kxRUsVWX8jrQXRuPhjVh3I6OPMaPbRwDtuPbeq7kA=="],
 
     "@capacitor/status-bar": ["@capacitor/status-bar@9.0.3", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-hmvIxOZR/wOLOtpjrM0jju41f1iffsbRG8MfqtcmHTduUE7k/z2tCu6DF5aNQ3J49ht+x65vv3tmRV8hgdoqoA=="],
+
+    "@capacitor/synapse": ["@capacitor/synapse@1.0.4", "", {}, "sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw=="],
+
+    "@capgo/capacitor-compass": ["@capgo/capacitor-compass@9.0.2", "", { "peerDependencies": { "@capacitor/core": "^9.0.0" } }, "sha512-Hnpik24QlUgd3y/mhF0ayhRRyGNx/ugXQVKTxMndB+9OhqROVTZ0tsLQKPKvFWWS6QpaU3L4nTDBG0+gQFumDw=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-alpha.6", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-MNVvMV7WtEJMgqaWJMvCyupK7Oi8sZctUIgPRZTsiS3cVvefk8DXPflOU3MSBddtj/rrYHygpYgpHDgwXnI3+w=="],
 
