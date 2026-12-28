@@ -53,9 +53,11 @@ Example: in London, facing east, with "nearest" selected.
 
 - Hold the phone upright (portrait). Screen rotation isn't corrected for in the browser fallback.
 - Android headings, and all browser headings, are from magnetic north. The error is about 1° in the UK but over 10° in some places.
+- On iOS, once location permission has been granted, the compass plugin uses location and the compass whenever the app is open, before Start and after stopping. Its API has no way to turn that off.
 - On an Android phone without a magnetometer, the plugin may report a constant, wrong heading instead of an error.
 
 ## When the native projects are added
 
+- **iOS sensors:** decide whether to patch the compass plugin, or get it fixed upstream, so it only runs while the compass does.
 - **iOS:** add `NSLocationWhenInUseUsageDescription` and `NSLocationAlwaysAndWhenInUseUsageDescription` to `Info.plist`.
 - **Android:** declare only `ACCESS_COARSE_LOCATION`.

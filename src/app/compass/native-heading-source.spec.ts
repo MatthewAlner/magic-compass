@@ -9,6 +9,7 @@ describe('NativeHeadingSource', () => {
   let calls: string[];
   let sendHeading: (event: HeadingChangeEvent) => void;
   let startListening: () => Promise<void>;
+  let getCurrentHeading: () => Promise<{ value: number }>;
 
   const compass = {
     addListener: async (_eventName: string, listener: (event: HeadingChangeEvent) => void) => {
@@ -17,6 +18,7 @@ describe('NativeHeadingSource', () => {
       return { remove: async () => void calls.push('removeListener') };
     },
     startListening: () => startListening(),
+    getCurrentHeading: () => getCurrentHeading(),
     stopListening: async () => void calls.push('stopListening'),
   } as unknown as NativeCompass;
 
@@ -30,6 +32,7 @@ describe('NativeHeadingSource', () => {
     updates = [];
     calls = [];
     startListening = async () => void calls.push('startListening');
+    getCurrentHeading = () => Promise.reject(new Error('no heading yet'));
   });
 
   it.each([
@@ -39,6 +42,30 @@ describe('NativeHeadingSource', () => {
     await startWatching(platform);
     sendHeading({ value: 90 });
     expect(updates).toEqual([{ degrees: 90, north }]);
+  });
+
+  it('reports the heading an iPhone already has, as it sends nothing new while lying still', async () => {
+    getCurrentHeading = async () => ({ value: 45 });
+    await startWatching('ios');
+    await vi.waitFor(() => expect(updates).toEqual([{ degrees: 45, north: 'true' }]));
+  });
+
+  it('prefers a new heading over the one the iPhone already had', async () => {
+    let answer!: (heading: { value: number }) => void;
+    getCurrentHeading = () => new Promise(resolve => (answer = resolve));
+    await startWatching('ios');
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    sendHeading({ value: 90 });
+    answer({ value: 45 });
+    await new Promise(resolve => setTimeout(resolve));
+    expect(updates).toEqual([{ degrees: 90, north: 'true' }]);
+  });
+
+  it('does not ask Android for its current heading, which is made up until the sensors report', async () => {
+    getCurrentHeading = async () => ({ value: 270 });
+    await startWatching('android');
+    await new Promise(resolve => setTimeout(resolve));
+    expect(updates).toEqual([]);
   });
 
   it('ignores a heading that is not a number', async () => {
