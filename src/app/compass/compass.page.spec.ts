@@ -8,6 +8,7 @@ import { CompassPage } from './compass.page';
 import { CompassService } from './compass.service';
 import { CREATE_COMPASS_VIEW } from './scene/compass-view';
 import { FakeCompassView } from './scene/fake-compass-view';
+import type { Tilt } from './tilt-source';
 
 describe('CompassPage', () => {
   const idleReading = createCompassReading({
@@ -24,6 +25,7 @@ describe('CompassPage', () => {
   };
   const reading = signal<CompassReading>(idleReading);
   const canStart = signal(true);
+  const tilt = signal<Tilt | null>(null);
   const start = vi.fn();
   const stop = vi.fn();
   let view: FakeCompassView;
@@ -60,7 +62,7 @@ describe('CompassPage', () => {
     view = new FakeCompassView();
     TestBed.configureTestingModule({
       providers: [
-        { provide: CompassService, useValue: { reading, canStart, start, stop } },
+        { provide: CompassService, useValue: { reading, canStart, tilt, start, stop } },
         { provide: CREATE_COMPASS_VIEW, useValue: async () => view },
       ],
     });
@@ -103,6 +105,12 @@ describe('CompassPage', () => {
     expect(page.textContent).toContain('54° to your right');
     expect(findStatusTexts().join('')).toBe('');
     expect(view.setPointer).toHaveBeenLastCalledWith(54);
+  });
+
+  it('leans the compass with the phone', async () => {
+    tilt.set({ pitch: 1, roll: 0 });
+    await settle();
+    expect(view.setTilt).toHaveBeenLastCalledWith({ pitch: 1, roll: 0 });
   });
 
   it('still works when the compass cannot be drawn', async () => {

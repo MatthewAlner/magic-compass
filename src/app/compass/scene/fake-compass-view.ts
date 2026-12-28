@@ -15,6 +15,10 @@ export class FakeCompassView implements CompassView {
       }),
   );
   readonly setPointer = vi.fn<CompassView['setPointer']>();
+  readonly setTilt = vi.fn<CompassView['setTilt']>();
+  readonly pressCompass = vi.fn<CompassView['pressCompass']>(() => true);
+  readonly dragCompass = vi.fn<CompassView['dragCompass']>();
+  readonly releaseCompass = vi.fn<CompassView['releaseCompass']>();
   readonly setReducedMotion = vi.fn<CompassView['setReducedMotion']>();
   readonly destroy = vi.fn<CompassView['destroy']>();
 }

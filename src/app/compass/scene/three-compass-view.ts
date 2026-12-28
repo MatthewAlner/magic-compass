@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
+import type { Tilt } from '../tilt-source';
+
+import type { Lean } from './compass-lean';
+import { CompassLean, liftToClear } from './compass-lean';
 import type { CompassView, CreateCompassView } from './compass-view';
 import { createPaving } from './paving';
 import type { Spring } from './spring';
@@ -18,6 +22,15 @@ const HALF_WIDTH_IN_VIEW = 9.4;
 const HALF_HEIGHT_IN_VIEW = 15;
 const COMPASS_ABOVE_CENTRE = 2;
 const PAVING_DEPTH = 3.4;
+/** A little more than the casing, so its edge is easy to catch. */
+const COMPASS_RADIUS = 7.6;
+/** The lowest any part of the compass may dip, leaving a gap above the paving. */
+const LOWEST_DIP = -2.4;
+/** Checking every vertex would be slow, and neighbours are close enough together. */
+const OUTLINE_STEP = 3;
+/** Reflections move a little more than the compass, and its surroundings a little, for a sense of depth. */
+const LIGHTING_SHARE = 1.2;
+const SURROUNDINGS_SHARE = 0.2;
 const MAX_PIXEL_RATIO = 2;
 /** Movement too small to see isn't worth the battery it takes to draw. */
 const VISIBLE_TURN = 0.0005;
@@ -31,6 +44,14 @@ class ThreeCompassView implements CompassView {
   private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 400);
   private readonly downloads = new AbortController();
   private readonly resizeObserver = new ResizeObserver(() => this.fitToContainer());
+
+  /** The paving and the compass, which lean together a little. */
+  private readonly surroundings = new THREE.Group();
+  private readonly compass = new THREE.Group();
+  private readonly lean = new CompassLean();
+  private currentLean: Lean = { x: 0, y: 0 };
+  private drawnLean: Lean = { x: 0, y: 0 };
+  private outline: THREE.Vector3[] = [];
 
   private needle: THREE.Object3D | null = null;
   private needleSpring: Spring = { value: 0, speed: 0 };
@@ -49,7 +70,8 @@ class ThreeCompassView implements CompassView {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.scene.environmentIntensity = 0.75;
-    this.scene.add(this.createSunlight());
+    this.surroundings.add(this.compass);
+    this.scene.add(this.createSunlight(), this.surroundings);
   }
 
   async load(reportProgress: (fraction: number) => void): Promise<void> {
@@ -68,7 +90,7 @@ class ThreeCompassView implements CompassView {
     this.addCompass(model.scene);
     const paving = createPaving();
     paving.position.z = -PAVING_DEPTH;
-    this.scene.add(paving);
+    this.surroundings.add(paving);
 
     this.fitToContainer();
     await this.renderer.compileAsync(this.scene, this.camera);
@@ -90,7 +112,32 @@ class ThreeCompassView implements CompassView {
     }
   }
 
+  setTilt(tilt: Tilt | null): void {
+    this.lean.setPhoneTilt(tilt);
+  }
+
+  pressCompass(x: number, y: number): boolean {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const unitsPerPixel = (2 * HALF_VIEW_SLOPE * this.camera.position.z) / height;
+    const right = (x - width / 2) * unitsPerPixel;
+    const up = (height / 2 - y) * unitsPerPixel - COMPASS_ABOVE_CENTRE;
+    if (!this.isLoaded || Math.hypot(right, up) > COMPASS_RADIUS) {
+      return false;
+    }
+    this.lean.press();
+    return true;
+  }
+
+  dragCompass(right: number, down: number): void {
+    this.lean.drag(right, down);
+  }
+
+  releaseCompass(): void {
+    this.lean.release();
+  }
+
   setReducedMotion(isReduced: boolean): void {
+    this.lean.isMotionReduced = isReduced;
     this.needleFeel = isReduced ? withoutWobble(NEEDLE_FEEL) : NEEDLE_FEEL;
   }
 
@@ -171,7 +218,22 @@ class ThreeCompassView implements CompassView {
       part.castShadow = true;
       part.receiveShadow = true;
     }
-    this.scene.add(model);
+    this.outline = this.findOutline(model);
+    this.compass.add(model);
+  }
+
+  private findOutline(model: THREE.Object3D): THREE.Vector3[] {
+    const outline: THREE.Vector3[] = [];
+    model.updateMatrixWorld(true);
+    model.traverse(object => {
+      if (object instanceof THREE.Mesh) {
+        const positions = object.geometry.getAttribute('position');
+        for (let i = 0; i < positions.count; i += OUTLINE_STEP) {
+          outline.push(new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld));
+        }
+      }
+    });
+    return outline;
   }
 
   private findPart(model: THREE.Object3D, name: string): THREE.Object3D {
@@ -232,16 +294,31 @@ class ThreeCompassView implements CompassView {
     const seconds = this.lastFrameTime === null ? 0 : (time - this.lastFrameTime) / 1000;
     this.lastFrameTime = time;
     this.needleSpring = stepAngleSpring(this.needleSpring, this.needleTarget, this.needleFeel, seconds);
-    if (this.needsDrawing || Math.abs(this.needleSpring.value - this.drawnNeedleAngle) > VISIBLE_TURN) {
+    this.currentLean = this.lean.step(seconds);
+    if (this.needsDrawing || this.hasVisiblyMoved()) {
       this.draw();
     }
     this.frameRequest = requestAnimationFrame(this.onFrame);
   };
 
+  private hasVisiblyMoved(): boolean {
+    return (
+      Math.abs(this.needleSpring.value - this.drawnNeedleAngle) > VISIBLE_TURN ||
+      Math.hypot(this.currentLean.x - this.drawnLean.x, this.currentLean.y - this.drawnLean.y) > VISIBLE_TURN
+    );
+  }
+
   private draw(): void {
     this.needsDrawing = false;
     this.drawnNeedleAngle = this.needleSpring.value;
     this.needle!.rotation.z = this.needleSpring.value;
+
+    const { x, y } = this.currentLean;
+    this.drawnLean = this.currentLean;
+    this.compass.rotation.set(x, y, 0);
+    this.compass.position.z = liftToClear(this.outline, this.currentLean, LOWEST_DIP);
+    this.surroundings.rotation.set(x * SURROUNDINGS_SHARE, y * SURROUNDINGS_SHARE, 0);
+    this.scene.environmentRotation.set(x * LIGHTING_SHARE, y * LIGHTING_SHARE, 0);
     this.renderer.render(this.scene, this.camera);
   }
 
