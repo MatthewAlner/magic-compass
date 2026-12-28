@@ -44,6 +44,7 @@
     "@angular/cli": "22.3.1",
     "@angular/compiler-cli": "22.3.3",
     "@angular/language-service": "22.3.3",
+    "@axe-core/playwright": "4.14.1",
     "@capacitor/cli": "9.2.1",
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
