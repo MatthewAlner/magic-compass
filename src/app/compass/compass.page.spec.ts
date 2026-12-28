@@ -6,6 +6,8 @@ import type { CompassReading, CompassStatus } from './compass-reading';
 import { createCompassReading } from './compass-reading';
 import { CompassPage } from './compass.page';
 import { CompassService } from './compass.service';
+import { CREATE_COMPASS_VIEW } from './scene/compass-view';
+import { FakeCompassView } from './scene/fake-compass-view';
 
 describe('CompassPage', () => {
   const idleReading = createCompassReading({
@@ -14,56 +16,106 @@ describe('CompassPage', () => {
     heading: 'waiting',
     selection: 'nearest',
   });
+  const readyReading: CompassReading = {
+    ...idleReading,
+    status: 'ready',
+    target: { id: 'paris', name: 'Paris', distanceKm: 358, bearingDegrees: 144 },
+    pointerDegrees: 54,
+  };
   const reading = signal<CompassReading>(idleReading);
   const canStart = signal(true);
   const start = vi.fn();
   const stop = vi.fn();
+  let view: FakeCompassView;
   let fixture: ComponentFixture<CompassPage>;
   let page: HTMLElement;
 
-  async function show(status: CompassStatus, isStartable: boolean) {
-    reading.set({ ...idleReading, status });
+  async function show(newReading: CompassReading, isStartable: boolean) {
+    reading.set(newReading);
     canStart.set(isStartable);
+    await settle();
+  }
+
+  async function settle() {
+    await new Promise(resolve => setTimeout(resolve));
     await fixture.whenStable();
   }
 
-  function findStartButton() {
-    return page.querySelector<HTMLElement>('ion-content ion-button');
+  async function finishLoading() {
+    view.finishLoading();
+    await settle();
+  }
+
+  function findButton(name: string) {
+    return [...page.querySelectorAll<HTMLElement>('ion-button')].find(button => button.textContent!.trim() === name);
+  }
+
+  function findStatusTexts() {
+    return [...page.querySelectorAll('[role="status"]')].map(element => element.textContent!.trim());
   }
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    view = new FakeCompassView();
     TestBed.configureTestingModule({
-      providers: [{ provide: CompassService, useValue: { reading, canStart, start, stop } }],
+      providers: [
+        { provide: CompassService, useValue: { reading, canStart, start, stop } },
+        { provide: CREATE_COMPASS_VIEW, useValue: async () => view },
+      ],
     });
     fixture = TestBed.createComponent(CompassPage);
     page = fixture.nativeElement;
-    await show('idle', true);
+    await show(idleReading, true);
   });
 
-  it('prints the reading as JSON', () => {
-    expect(JSON.parse(page.querySelector('pre')!.textContent!)).toEqual(idleReading);
+  it('offers to open the compass once it has loaded', async () => {
+    expect(findButton('Open the compass')).toBeUndefined();
+    await finishLoading();
+    expect(findButton('Open the compass')).toBeDefined();
   });
 
-  it('starts the compass from the button', () => {
-    const button = findStartButton()!;
-    expect(button.textContent!.trim()).toBe('Start');
-    button.click();
+  it('starts within the tap, because iPhones only allow motion access then', async () => {
+    await finishLoading();
+    findButton('Open the compass')!.click();
     expect(start).toHaveBeenCalledOnce();
   });
 
-  it('offers to try again after a problem', async () => {
-    await show('location-denied', true);
-    expect(findStartButton()!.textContent!.trim()).toBe('Try again');
+  it.each<[CompassStatus, string, boolean]>([
+    ['waiting', 'Finding your way…', false],
+    ['location-denied', 'Magic Compass needs your location to find the way. Allow it in settings.', true],
+    ['location-unavailable', "Your location isn't available right now.", true],
+    ['heading-denied', "Magic Compass needs motion access to know which way you're facing.", true],
+    ['heading-unavailable', "This device doesn't seem to have a compass.", true],
+  ])('explains %s', async (status, text, isStartable) => {
+    await finishLoading();
+    await show({ ...idleReading, status }, isStartable);
+    expect(findStatusTexts()).toContain(text);
+    expect(findButton('Try again') !== undefined).toBe(isStartable);
+    findButton('Try again')?.click();
+    expect(start).toHaveBeenCalledTimes(isStartable ? 1 : 0);
   });
 
-  it('hides the button while running', async () => {
-    await show('ready', false);
-    expect(findStartButton()).toBeNull();
+  it('shows the park and the way to turn, without announcing every change', async () => {
+    await finishLoading();
+    await show(readyReading, false);
+    expect(page.textContent).toContain('Paris, 358 km');
+    expect(page.textContent).toContain('54° to your right');
+    expect(findStatusTexts().join('')).toBe('');
+    expect(view.setPointer).toHaveBeenLastCalledWith(54);
+  });
+
+  it('still works when the compass cannot be drawn', async () => {
+    view.failLoading(new Error('No WebGL'));
+    await settle();
+    findButton('Open the compass')!.click();
+    expect(start).toHaveBeenCalledOnce();
+    await show(readyReading, false);
+    expect(page.textContent).toContain('Paris, 358 km');
   });
 
   it('opens the credits, and opens them again after they were swiped away', async () => {
-    const creditsButton = page.querySelector<HTMLElement>('ion-header ion-button')!;
+    const creditsButton = page.querySelector<HTMLElement>('ion-button.credits')!;
     const modal = page.querySelector<HTMLIonModalElement>('ion-modal')!;
     expect(modal.isOpen).toBe(false);
 

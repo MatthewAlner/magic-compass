@@ -18,7 +18,13 @@ export default defineConfig({
   projects: [
     {
       name: 'Mobile Chrome',
-      use: { ...devices['Pixel 7'] },
+      use: {
+        ...devices['Pixel 7'],
+        // Without a graphics card, every pixel of the 3D compass is slow to draw.
+        deviceScaleFactor: 1,
+        // Lets the 3D compass draw on machines without a graphics card.
+        launchOptions: { args: ['--enable-unsafe-swiftshader'] },
+      },
     },
   ],
   webServer: {
