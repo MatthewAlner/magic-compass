@@ -37,7 +37,7 @@ export class BrowserHeadingSource implements SensorSource<Heading> {
   }
 }
 
-/** Only iPhone and iPad browsers ask, and only when called directly from a tap. */
+/** Some browsers need permission first. On iPhone and iPad, only a request made directly from a tap can succeed. */
 async function requestOrientationPermission(): Promise<boolean> {
   const orientationEvent = (
     globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<PermissionState> } }
