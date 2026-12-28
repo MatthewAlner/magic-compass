@@ -87,6 +87,15 @@ A small information button opens a credits sheet with the line below, a note tha
 - **Drawing pauses** when the app is in the background.
 - The e2e tests read the JSON on the page today. They'll check the accessible text instead.
 
+## Parts
+
+Four parts, each with its own plan and PR, and each leaving the app working. They build on each other in this order, so they can be stacked or landed one by one. Accessibility and tests belong to each part rather than coming at the end.
+
+1. **Model and credits.** The preparation script, the app-sized model and lighting image, and the credits sheet with its button. The main screen still shows the JSON. Credits come first because this repo is public, so the credit has to arrive with the model.
+2. **Compass.** The 3D compass on its paving replaces the JSON, with the needle, loading bar, opening button and problem messages. The park and distance show as plain text until the medallions arrive.
+3. **Tilt.** The tilt sensor, the thumb gesture, the spring back to centre and the neutral pose.
+4. **Medallions.** The slate ring and picker, saving the selected park, and the hidden radio group. The plain text goes.
+
 ## Left to the builder
 
 - Texture size and format, within the 10 MB limit and as long as the dial stays sharp.
