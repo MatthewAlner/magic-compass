@@ -10,6 +10,7 @@ describe('NativeHeadingSource', () => {
   let sendHeading: (event: HeadingChangeEvent) => void;
   let startListening: () => Promise<void>;
   let getCurrentHeading: () => Promise<{ value: number }>;
+  let stopListening: () => Promise<void>;
 
   const compass = {
     addListener: async (_eventName: string, listener: (event: HeadingChangeEvent) => void) => {
@@ -19,7 +20,7 @@ describe('NativeHeadingSource', () => {
     },
     startListening: () => startListening(),
     getCurrentHeading: () => getCurrentHeading(),
-    stopListening: async () => void calls.push('stopListening'),
+    stopListening: () => stopListening(),
   } as unknown as NativeCompass;
 
   async function startWatching(platform = 'ios') {
@@ -33,6 +34,7 @@ describe('NativeHeadingSource', () => {
     calls = [];
     startListening = async () => void calls.push('startListening');
     getCurrentHeading = () => Promise.reject(new Error('no heading yet'));
+    stopListening = async () => void calls.push('stopListening');
   });
 
   it.each([
@@ -86,5 +88,12 @@ describe('NativeHeadingSource', () => {
     expect(calls).toEqual(['addListener', 'startListening', 'stopListening', 'removeListener']);
     sendHeading({ value: 90 });
     expect(updates).toEqual([]);
+  });
+
+  it('removes its listener even when the compass fails to stop', async () => {
+    stopListening = () => Promise.reject(new Error('cannot stop'));
+    const stopWatching = await startWatching();
+    await expect(stopWatching()).rejects.toThrow('cannot stop');
+    expect(calls).toContain('removeListener');
   });
 });

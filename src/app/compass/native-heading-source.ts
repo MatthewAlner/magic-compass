@@ -31,8 +31,11 @@ export class NativeHeadingSource implements SensorSource<Heading> {
       isStopped = true;
       // Stopping before the plugin has finished starting would leave it listening.
       const listener = await starting;
-      await this.compass.stopListening();
-      await listener?.remove();
+      try {
+        await this.compass.stopListening();
+      } finally {
+        await listener?.remove();
+      }
     };
   }
 
