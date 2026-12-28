@@ -1,4 +1,5 @@
 import type { Heading, SensorProblem } from './compass-reading';
+import { requestOrientationPermission } from './orientation-permission';
 import type { SensorSource, StopWatching } from './sensor-source';
 
 /** The usual event, plus the compass values only iPhone and iPad browsers provide. */
@@ -34,21 +35,6 @@ export class BrowserHeadingSource implements SensorSource<Heading> {
       isStopped = true;
       window.removeEventListener(eventName, onOrientation);
     };
-  }
-}
-
-/** Some browsers need permission first. On iPhone and iPad, only a request made directly from a tap can succeed. */
-async function requestOrientationPermission(): Promise<boolean> {
-  const orientationEvent = (
-    globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<PermissionState> } }
-  ).DeviceOrientationEvent;
-  if (!orientationEvent?.requestPermission) {
-    return true;
-  }
-  try {
-    return (await orientationEvent.requestPermission()) === 'granted';
-  } catch {
-    return false;
   }
 }
 

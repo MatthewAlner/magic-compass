@@ -7,6 +7,8 @@ import { createCompassReading } from './compass-reading';
 import { HEADING_SOURCE } from './heading-source';
 import { LOCATION_SOURCE } from './location-source';
 import type { StopWatching } from './sensor-source';
+import type { Tilt } from './tilt-source';
+import { TILT_SOURCE } from './tilt-source';
 
 const HEADING_TIMEOUT_MS = 5000;
 
@@ -15,10 +17,15 @@ export class CompassService {
   private readonly settings = inject(SettingsService);
   private readonly locationSource = inject(LOCATION_SOURCE);
   private readonly headingSource = inject(HEADING_SOURCE);
+  private readonly tiltSource = inject(TILT_SOURCE);
 
   private readonly isStarted = signal(false);
   private readonly location = signal<SensorState<DeviceLocation>>('waiting');
   private readonly heading = signal<SensorState<Heading>>('waiting');
+
+  private readonly currentTilt = signal<Tilt | null>(null);
+  /** Only for show, so it's null rather than a problem when the phone can't say. */
+  readonly tilt = this.currentTilt.asReadonly();
 
   /** Changes with every start and stop, so a start that had to wait can tell it's been overtaken. */
   private session = 0;
@@ -51,6 +58,7 @@ export class CompassService {
     }
     this.activeWatches = [
       this.headingSource.watch(update => this.heading.set(update)),
+      this.tiltSource.watch(update => this.currentTilt.set(typeof update === 'object' ? update : null)),
       this.locationSource.watch(update => this.updateLocation(update)),
     ];
   }
@@ -67,6 +75,7 @@ export class CompassService {
     this.isStarted.set(isStarted);
     this.location.set('waiting');
     this.heading.set('waiting');
+    this.currentTilt.set(null);
     return ++this.session;
   }
 

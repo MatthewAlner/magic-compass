@@ -7,6 +7,8 @@ import { CompassService } from './compass.service';
 import { HEADING_SOURCE } from './heading-source';
 import { LOCATION_SOURCE } from './location-source';
 import type { SensorSource } from './sensor-source';
+import type { Tilt } from './tilt-source';
+import { TILT_SOURCE } from './tilt-source';
 
 const LONDON: DeviceLocation = { latitude: 51.5074, longitude: -0.1278, accuracyMetres: 12 };
 const FACING_EAST: Heading = { degrees: 90, north: 'true' };
@@ -31,6 +33,7 @@ class FakeSource<Value> implements SensorSource<Value> {
 describe('CompassService', () => {
   let locationSource: FakeSource<DeviceLocation>;
   let headingSource: FakeSource<Heading>;
+  let tiltSource: FakeSource<Tilt>;
   let service: CompassService;
 
   beforeEach(() => {
@@ -38,10 +41,12 @@ describe('CompassService', () => {
     localStorage.clear();
     locationSource = new FakeSource();
     headingSource = new FakeSource();
+    tiltSource = new FakeSource();
     TestBed.configureTestingModule({
       providers: [
         { provide: LOCATION_SOURCE, useValue: locationSource },
         { provide: HEADING_SOURCE, useValue: headingSource },
+        { provide: TILT_SOURCE, useValue: tiltSource },
       ],
     });
     service = TestBed.inject(CompassService);
@@ -57,10 +62,11 @@ describe('CompassService', () => {
     expect(headingSource.watchCount).toBe(0);
   });
 
-  it('starts both sensors straight away, while the tap still counts', () => {
+  it('starts every sensor straight away, while the tap still counts', () => {
     void service.start();
     expect(locationSource.watchCount).toBe(1);
     expect(headingSource.watchCount).toBe(1);
+    expect(tiltSource.watchCount).toBe(1);
     expect(service.reading().status).toBe('waiting');
     expect(service.canStart()).toBe(false);
   });
@@ -156,6 +162,25 @@ describe('CompassService', () => {
     const restarting = service.start();
     await Promise.all([retrying, stopping, restarting]);
     expect([headingSource.runningCount, locationSource.runningCount]).toEqual([1, 1]);
+  });
+
+  it('passes the tilt on until stopped', async () => {
+    expect(service.tilt()).toBeNull();
+    await service.start();
+    tiltSource.send({ pitch: 1, roll: 0.5 });
+    expect(service.tilt()).toEqual({ pitch: 1, roll: 0.5 });
+    await service.stop();
+    expect(service.tilt()).toBeNull();
+    expect(tiltSource.runningCount).toBe(0);
+  });
+
+  it.each<SensorProblem>(['denied', 'unavailable'])('works without tilt when it is %s', async problem => {
+    await service.start();
+    locationSource.send(LONDON);
+    headingSource.send(FACING_EAST);
+    tiltSource.send(problem);
+    expect(service.tilt()).toBeNull();
+    expect(service.reading().status).toBe('ready');
   });
 
   it('returns to idle and stops both sensors', async () => {
