@@ -14,6 +14,8 @@ import {
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { IonButton } from '@ionic/angular';
 
+import type { ParkSelection } from '../../settings/settings.service';
+import type { ParkStop } from '../park-stops';
 import type { Tilt } from '../tilt-source';
 
 import type { CompassView } from './compass-view';
@@ -23,9 +25,16 @@ export type SceneState = 'loading' | 'ready' | 'failed';
 
 interface Drag {
   pointerId: number;
+  grip: 'compass' | 'ring';
   startX: number;
   startY: number;
+  /** Where the finger was, and when, for working out how fast it lets go. */
+  path: { x: number; time: number }[];
 }
+
+/** A finger rarely stays perfectly still during a tap. */
+const TAP_PIXELS = 10;
+const FLICK_MS = 100;
 
 @Component({
   selector: 'app-compass-scene',
@@ -36,7 +45,7 @@ interface Drag {
       (pointerdown)="startDrag($event)"
       (pointermove)="continueDrag($event)"
       (pointerup)="endDrag($event)"
-      (pointercancel)="endDrag($event)"
+      (pointercancel)="endDrag($event, true)"
     ></canvas>
     @if (state() === 'loading') {
       <div class="notice">
@@ -105,6 +114,9 @@ interface Drag {
 export class CompassSceneComponent {
   readonly pointerDegrees = input.required<number | null>();
   readonly tilt = input.required<Tilt | null>();
+  readonly stops = input.required<readonly ParkStop[]>();
+  readonly selection = input.required<ParkSelection>();
+  readonly selectionChange = output<ParkSelection>();
   readonly stateChange = output<SceneState>();
 
   protected readonly state = signal<SceneState>('loading');
@@ -118,6 +130,9 @@ export class CompassSceneComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly view = signal<CompassView | null>(null);
   private readonly isMotionReduced = this.watchReducedMotion();
+  private readonly selectedStop = computed(() =>
+    this.stops().findIndex(({ selection }) => selection === this.selection()),
+  );
   /** Changes with every attempt and on leaving, so a slow attempt can tell it's been overtaken. */
   private attempt = 0;
   private drag: Drag | null = null;
@@ -126,6 +141,9 @@ export class CompassSceneComponent {
     afterNextRender(() => void this.load());
     effect(() => this.view()?.setPointer(this.pointerDegrees()));
     effect(() => this.view()?.setTilt(this.tilt()));
+    // Stops first: the view needs to know how many there are before it goes to one.
+    effect(() => this.view()?.setStops(this.stops()));
+    effect(() => this.view()?.goToStop(this.selectedStop()));
     effect(() => this.view()?.setReducedMotion(this.isMotionReduced()));
     inject(DestroyRef).onDestroy(() => this.abandonAttempt());
   }
@@ -142,6 +160,8 @@ export class CompassSceneComponent {
         view.destroy();
         return;
       }
+      view.onStopSettled(index => this.selectStop(index));
+      view.onStopPassed(() => void ignoreFailure(Haptics.selectionChanged()));
       this.view.set(view);
       await view.load(fraction => {
         if (isCurrent()) {
@@ -159,32 +179,83 @@ export class CompassSceneComponent {
     }
   }
 
+  /** Starting on the compass leans it, and starting anywhere else turns the ring. */
   protected startDrag({ pointerId, clientX, clientY }: PointerEvent): void {
-    const canvas = this.canvas().nativeElement;
-    const { left, top } = canvas.getBoundingClientRect();
-    if (this.drag || !this.view()?.pressCompass(clientX - left, clientY - top)) {
+    const view = this.view();
+    if (this.drag || !view || this.state() !== 'ready') {
       return;
     }
+    const { x, y } = this.toCanvasPixels(clientX, clientY);
+    const grip = view.pressCompass(x, y) ? 'compass' : 'ring';
+    if (grip === 'ring') {
+      view.pressRing();
+      void ignoreFailure(Haptics.selectionStart());
+    }
     // Keeps the drag going when the finger slides over a button or off the edge.
-    canvas.setPointerCapture(pointerId);
-    this.drag = { pointerId, startX: clientX, startY: clientY };
+    this.canvas().nativeElement.setPointerCapture(pointerId);
+    this.drag = { pointerId, grip, startX: clientX, startY: clientY, path: [{ x: clientX, time: performance.now() }] };
   }
 
   protected continueDrag({ pointerId, clientX, clientY }: PointerEvent): void {
-    if (this.drag?.pointerId === pointerId) {
-      const { clientWidth } = this.canvas().nativeElement;
-      this.view()?.dragCompass((clientX - this.drag.startX) / clientWidth, (clientY - this.drag.startY) / clientWidth);
+    if (this.drag?.pointerId !== pointerId) {
+      return;
+    }
+    const { clientWidth } = this.canvas().nativeElement;
+    const right = (clientX - this.drag.startX) / clientWidth;
+    if (this.drag.grip === 'compass') {
+      this.view()?.dragCompass(right, (clientY - this.drag.startY) / clientWidth);
+      return;
+    }
+    this.drag.path = [...this.findRecentPath(this.drag), { x: clientX, time: performance.now() }];
+    this.view()?.dragRing(right);
+  }
+
+  /** Cancelled is when the system interrupts, such as for a call. */
+  protected endDrag({ pointerId, clientX, clientY }: PointerEvent, isCancelled = false): void {
+    const { drag } = this;
+    if (drag?.pointerId !== pointerId) {
+      return;
+    }
+    this.drag = null;
+    if (drag.grip === 'compass') {
+      this.view()?.releaseCompass();
+      void ignoreFailure(Haptics.impact({ style: ImpactStyle.Light }));
+      return;
+    }
+    this.view()?.releaseRing(isCancelled ? 0 : this.findSpeed(drag));
+    const isTap = !isCancelled && Math.hypot(clientX - drag.startX, clientY - drag.startY) < TAP_PIXELS;
+    if (isTap) {
+      const { x, y } = this.toCanvasPixels(clientX, clientY);
+      const tappedStop = this.view()?.findStop(x, y) ?? null;
+      if (tappedStop !== null) {
+        this.view()?.goToStop(tappedStop);
+      }
     }
   }
 
-  /** Also runs when the system interrupts, such as for a call. */
-  protected endDrag({ pointerId }: PointerEvent): void {
-    if (this.drag?.pointerId === pointerId) {
-      this.drag = null;
-      this.view()?.releaseCompass();
-      // Not every device can do this, and it doesn't matter when it can't.
-      Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+  private selectStop(index: number): void {
+    void ignoreFailure(Haptics.selectionEnd());
+    const { selection } = this.stops()[index];
+    if (selection !== this.selection()) {
+      this.selectionChange.emit(selection);
     }
+  }
+
+  /** In screen widths a second. A finger that stopped before letting go isn't flicking. */
+  private findSpeed(drag: Drag): number {
+    const path = this.findRecentPath(drag);
+    const seconds = path.length > 1 ? (performance.now() - path[0].time) / 1000 : 0;
+    return seconds > 0 ? (path.at(-1)!.x - path[0].x) / this.canvas().nativeElement.clientWidth / seconds : 0;
+  }
+
+  private findRecentPath({ path }: Drag): Drag['path'] {
+    const oldestTime = performance.now() - FLICK_MS;
+    return path.filter(({ time }) => time >= oldestTime);
+  }
+
+  private toCanvasPixels(clientX: number, clientY: number): { x: number; y: number } {
+    const { left, top } = this.canvas().nativeElement.getBoundingClientRect();
+    return { x: clientX - left, y: clientY - top };
   }
 
   private abandonAttempt(): number {
@@ -206,4 +277,9 @@ export class CompassSceneComponent {
     inject(DestroyRef).onDestroy(() => query.removeEventListener('change', update));
     return isReduced.asReadonly();
   }
+}
+
+/** Not every device can buzz, and it doesn't matter when it can't. */
+async function ignoreFailure(haptics: Promise<void>): Promise<void> {
+  await haptics.catch(() => undefined);
 }

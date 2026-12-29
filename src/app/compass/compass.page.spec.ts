@@ -2,6 +2,9 @@ import { signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 
+import type { ParkSelection } from '../settings/settings.service';
+import { SettingsService } from '../settings/settings.service';
+
 import type { CompassReading, CompassStatus } from './compass-reading';
 import { createCompassReading } from './compass-reading';
 import { CompassPage } from './compass.page';
@@ -27,6 +30,7 @@ describe('CompassPage', () => {
   const canStart = signal(true);
   const tilt = signal<Tilt | null>(null);
   const start = vi.fn();
+  const selectPark = vi.fn<(selection: ParkSelection) => Promise<void>>();
   const stop = vi.fn();
   let view: FakeCompassView;
   let fixture: ComponentFixture<CompassPage>;
@@ -59,10 +63,13 @@ describe('CompassPage', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    selectPark.mockResolvedValue();
+    tilt.set(null);
     view = new FakeCompassView();
     TestBed.configureTestingModule({
       providers: [
         { provide: CompassService, useValue: { reading, canStart, tilt, start, stop } },
+        { provide: SettingsService, useValue: { selectPark } },
         { provide: CREATE_COMPASS_VIEW, useValue: async () => view },
       ],
     });
@@ -104,7 +111,41 @@ describe('CompassPage', () => {
     expect(page.textContent).toContain('Paris, 358 km');
     expect(page.textContent).toContain('54° to your right');
     expect(findStatusTexts().join('')).toBe('');
+    expect(page.querySelector('.directions.visually-hidden')).not.toBeNull();
     expect(view.setPointer).toHaveBeenLastCalledWith(54);
+  });
+
+  it('saves a park picked with the ring, once', async () => {
+    await finishLoading();
+    view.settleOnStop(4);
+    expect(selectPark.mock.calls).toEqual([['tokyo']]);
+  });
+
+  it('saves a park picked with the radio group, once', async () => {
+    await finishLoading();
+    page.querySelectorAll<HTMLElement>('input[type="radio"]')[4].click();
+    expect(selectPark.mock.calls).toEqual([['tokyo']]);
+  });
+
+  it('says when a choice could not be saved, until the next one is', async () => {
+    const warning = "Your choice won't be remembered next time.";
+    await finishLoading();
+    selectPark.mockRejectedValueOnce(new Error('Storage is full'));
+    view.settleOnStop(4);
+    await settle();
+    expect(findStatusTexts()).toContain(warning);
+    view.settleOnStop(5);
+    await settle();
+    expect(findStatusTexts()).not.toContain(warning);
+  });
+
+  it('leaves the medallions alone when only the heading changes', async () => {
+    const location = { latitude: 51.5074, longitude: -0.1278, accuracyMetres: 12 };
+    await show({ ...readyReading, location }, false);
+    view.setStops.mockClear();
+    await show({ ...readyReading, location, pointerDegrees: 60 }, false);
+    expect(view.setPointer).toHaveBeenLastCalledWith(60);
+    expect(view.setStops).not.toHaveBeenCalled();
   });
 
   it('leans the compass with the phone', async () => {
@@ -119,7 +160,7 @@ describe('CompassPage', () => {
     findButton('Open the compass')!.click();
     expect(start).toHaveBeenCalledOnce();
     await show(readyReading, false);
-    expect(page.textContent).toContain('Paris, 358 km');
+    expect(page.querySelector('.directions:not(.visually-hidden)')!.textContent).toContain('Paris, 358 km');
   });
 
   it('opens the credits, and opens them again after they were swiped away', async () => {

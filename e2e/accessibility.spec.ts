@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
-import { faceEast, LONDON, openCompass, SENSOR_PERMISSIONS } from './compass';
+import { faceEast, LONDON, openCompass, SENSOR_PERMISSIONS, skipModel } from './compass';
 
 async function expectNoAxeViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -10,9 +10,8 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
   expect(problems).toEqual([]);
 }
 
-/** Goes without the 3D compass, which is hidden behind the credits and slow to draw. */
 async function openCredits(page: Page): Promise<void> {
-  await page.route('**/compass.glb', route => route.abort());
+  await skipModel(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Credits' }).click();
   await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
@@ -53,6 +52,11 @@ test.describe('with location allowed', () => {
       await expect(page.getByText('54° to your right')).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 15_000 });
     await expectNoAxeViolations(page);
+
+    await page.getByRole('radio', { name: 'Nearest' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.focused-name')).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 });
 
@@ -70,7 +74,7 @@ test('the credits can be read with large text', async ({ page }) => {
   expect(await readFontSize()).toBe(normalFontSize * 2);
   await expectNoAxeViolations(page);
 
-  const lastLink = page.getByRole('link', { name: 'Venice Sunset' });
+  const lastLink = page.getByRole('link', { name: 'SIL Open Font License' });
   await lastLink.scrollIntoViewIfNeeded();
   await expect(lastLink).toBeInViewport({ ratio: 1 });
   const hasCutOffText = await paragraphs.evaluateAll(elements =>

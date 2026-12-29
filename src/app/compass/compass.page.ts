@@ -3,9 +3,13 @@ import { IonButton, IonContent, IonIcon, IonModal } from '@ionic/angular';
 import { informationCircleOutline } from 'ionicons/icons';
 
 import { CreditsComponent } from '../credits/credits.component';
+import type { ParkSelection } from '../settings/settings.service';
+import { SettingsService } from '../settings/settings.service';
 
 import { describeProblem, describeTarget, describeTurn } from './compass-text';
 import { CompassService } from './compass.service';
+import { ParkPickerComponent } from './park-picker.component';
+import { createParkStops } from './park-stops';
 import type { SceneState } from './scene/compass-scene.component';
 import { CompassSceneComponent } from './scene/compass-scene.component';
 
@@ -13,10 +17,13 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
   selector: 'app-compass',
   template: `
     <ion-content [scrollY]="false">
-      <h1 class="ion-hide-visually">Magic Compass</h1>
+      <h1 class="visually-hidden">Magic Compass</h1>
       <app-compass-scene
         [pointerDegrees]="compass.reading().pointerDegrees"
         [tilt]="compass.tilt()"
+        [stops]="stops()"
+        [selection]="compass.reading().selection"
+        (selectionChange)="choosePark($event)"
         (stateChange)="sceneState.set($event)"
       />
 
@@ -25,12 +32,24 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
       </ion-button>
 
       <div class="messages">
-        @if (targetText(); as text) {
-          <p class="target">{{ text }}</p>
-        }
-        @if (turnText(); as text) {
-          <p>{{ text }}</p>
-        }
+        <app-park-picker
+          [stops]="stops()"
+          [selection]="compass.reading().selection"
+          (selectionChange)="choosePark($event)"
+        />
+        <div class="directions" [class.visually-hidden]="sceneState() !== 'failed'">
+          @if (targetText(); as text) {
+            <p class="target">{{ text }}</p>
+          }
+          @if (turnText(); as text) {
+            <p>{{ text }}</p>
+          }
+        </div>
+        <div role="status">
+          @if (hasSaveFailed()) {
+            <p>Your choice won't be remembered next time.</p>
+          }
+        </div>
         <div role="status">
           @if (problemText(); as text) {
             <p>{{ text }}</p>
@@ -65,6 +84,12 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
       max-width: calc(100% - 2rem);
       transform: translateX(-50%);
       text-align: center;
+      /* Lets swipes between the messages reach the ring. */
+      pointer-events: none;
+
+      ion-button {
+        pointer-events: auto;
+      }
 
       p {
         margin: 0 0 0.5rem;
@@ -80,14 +105,19 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
       }
     }
   `,
-  imports: [CompassSceneComponent, CreditsComponent, IonButton, IonContent, IonIcon, IonModal],
+  imports: [CompassSceneComponent, CreditsComponent, IonButton, IonContent, IonIcon, IonModal, ParkPickerComponent],
 })
 export class CompassPage {
   protected readonly compass = inject(CompassService);
+  private readonly settings = inject(SettingsService);
   protected readonly isCreditsOpen = signal(false);
   protected readonly creditsIcon = informationCircleOutline;
   protected readonly sceneState = signal<SceneState>('loading');
+  protected readonly hasSaveFailed = signal(false);
 
+  /** On its own, because the reading changes with every turn of the phone and the location rarely does. */
+  private readonly location = computed(() => this.compass.reading().location);
+  protected readonly stops = computed(() => createParkStops(this.location()));
   protected readonly targetText = computed(() => describeTarget(this.compass.reading()));
   protected readonly turnText = computed(() => describeTurn(this.compass.reading().pointerDegrees));
   protected readonly problemText = computed(() => describeProblem(this.compass.reading().status));
@@ -101,5 +131,15 @@ export class CompassPage {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => void this.compass.stop());
+  }
+
+  protected async choosePark(selection: ParkSelection): Promise<void> {
+    this.hasSaveFailed.set(false);
+    try {
+      await this.settings.selectPark(selection);
+    } catch (error) {
+      console.error('Could not save the park selection', error);
+      this.hasSaveFailed.set(true);
+    }
   }
 }

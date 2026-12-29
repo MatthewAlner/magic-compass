@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
+import type { ParkStop } from '../park-stops';
 import type { Tilt } from '../tilt-source';
 
 import type { Lean } from './compass-lean';
 import { CompassLean, liftToClear } from './compass-lean';
 import type { CompassView, CreateCompassView } from './compass-view';
-import { createPaving } from './paving';
+import { loadEngravingFont } from './engraving';
+import { Medallions } from './medallions';
+import { createPaving, createSlateRing } from './paving';
+import { RingMotion } from './ring-motion';
 import type { Spring } from './spring';
 import { NEEDLE_FEEL, stepAngleSpring, withoutWobble } from './spring';
 
@@ -53,6 +57,14 @@ class ThreeCompassView implements CompassView {
   private drawnLean: Lean = { x: 0, y: 0 };
   private outline: THREE.Vector3[] = [];
 
+  private readonly medallions = new Medallions();
+  private stops: readonly ParkStop[] = [];
+  private ring = new RingMotion(0, 0);
+  private drawnRingPosition = 0;
+  private stopAtBottom = 0;
+  private onSettled: (index: number) => void = () => undefined;
+  private onPassed: () => void = () => undefined;
+
   private needle: THREE.Object3D | null = null;
   private needleSpring: Spring = { value: 0, speed: 0 };
   private needleTarget = 0;
@@ -79,6 +91,7 @@ class ThreeCompassView implements CompassView {
     const [model, lighting] = await Promise.all([
       new GLTFLoader().parseAsync(modelData, ''),
       this.readLighting(lightingData),
+      loadEngravingFont(),
     ]);
     if (this.isDestroyed) {
       lighting.dispose();
@@ -90,7 +103,10 @@ class ThreeCompassView implements CompassView {
     this.addCompass(model.scene);
     const paving = createPaving();
     paving.position.z = -PAVING_DEPTH;
-    this.surroundings.add(paving);
+    const slateRing = createSlateRing();
+    this.medallions.group.position.z = slateRing.position.z = -PAVING_DEPTH;
+    this.surroundings.add(paving, slateRing, this.medallions.group);
+    this.medallions.setStops(this.stops);
 
     this.fitToContainer();
     await this.renderer.compileAsync(this.scene, this.camera);
@@ -117,11 +133,8 @@ class ThreeCompassView implements CompassView {
   }
 
   pressCompass(x: number, y: number): boolean {
-    const { clientWidth: width, clientHeight: height } = this.canvas;
-    const unitsPerPixel = (2 * HALF_VIEW_SLOPE * this.camera.position.z) / height;
-    const right = (x - width / 2) * unitsPerPixel;
-    const up = (height / 2 - y) * unitsPerPixel - COMPASS_ABOVE_CENTRE;
-    if (!this.isLoaded || Math.hypot(right, up) > COMPASS_RADIUS) {
+    const point = this.findPoint(x, y, 0);
+    if (!this.isLoaded || Math.hypot(point.x, point.y) > COMPASS_RADIUS) {
       return false;
     }
     this.lean.press();
@@ -136,8 +149,53 @@ class ThreeCompassView implements CompassView {
     this.lean.release();
   }
 
+  setStops(stops: readonly ParkStop[]): void {
+    this.stops = stops;
+    // Engraving has to wait for the font, which loads with everything else.
+    if (this.isLoaded && this.medallions.setStops(stops)) {
+      this.needsDrawing = true;
+    }
+  }
+
+  goToStop(index: number): void {
+    if (this.isLoaded) {
+      this.ring.goTo(index);
+      return;
+    }
+    const { isMotionReduced } = this.ring;
+    this.ring = new RingMotion(this.stops.length, index);
+    this.ring.isMotionReduced = isMotionReduced;
+    this.stopAtBottom = index;
+  }
+
+  onStopSettled(listener: (index: number) => void): void {
+    this.onSettled = listener;
+  }
+
+  onStopPassed(listener: () => void): void {
+    this.onPassed = listener;
+  }
+
+  pressRing(): void {
+    this.ring.press();
+  }
+
+  dragRing(right: number): void {
+    this.ring.drag(right);
+  }
+
+  releaseRing(screenWidthsPerSecond: number): void {
+    this.ring.release(screenWidthsPerSecond);
+  }
+
+  findStop(x: number, y: number): number | null {
+    const point = this.findPoint(x, y, -PAVING_DEPTH);
+    return this.isLoaded ? this.medallions.findStop(point.x, point.y) : null;
+  }
+
   setReducedMotion(isReduced: boolean): void {
     this.lean.isMotionReduced = isReduced;
+    this.ring.isMotionReduced = isReduced;
     this.needleFeel = isReduced ? withoutWobble(NEEDLE_FEEL) : NEEDLE_FEEL;
   }
 
@@ -154,6 +212,13 @@ class ThreeCompassView implements CompassView {
     this.scene.environment?.dispose();
     this.disposeOf(this.scene);
     this.renderer.dispose();
+  }
+
+  /** Where a canvas pixel falls on the flat surface at this height. */
+  private findPoint(x: number, y: number, z: number): { x: number; y: number } {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const unitsPerPixel = (2 * HALF_VIEW_SLOPE * (this.camera.position.z - z)) / height;
+    return { x: (x - width / 2) * unitsPerPixel, y: (height / 2 - y) * unitsPerPixel - COMPASS_ABOVE_CENTRE };
   }
 
   private createSunlight(): THREE.DirectionalLight {
@@ -295,14 +360,28 @@ class ThreeCompassView implements CompassView {
     this.lastFrameTime = time;
     this.needleSpring = stepAngleSpring(this.needleSpring, this.needleTarget, this.needleFeel, seconds);
     this.currentLean = this.lean.step(seconds);
+    this.stepRing(seconds);
     if (this.needsDrawing || this.hasVisiblyMoved()) {
       this.draw();
     }
     this.frameRequest = requestAnimationFrame(this.onFrame);
   };
 
+  private stepRing(seconds: number): void {
+    const settledStop = this.ring.step(seconds);
+    const stopAtBottom = THREE.MathUtils.euclideanModulo(Math.round(this.ring.position), this.stops.length);
+    if (stopAtBottom !== this.stopAtBottom) {
+      this.stopAtBottom = stopAtBottom;
+      this.onPassed();
+    }
+    if (settledStop !== null) {
+      this.onSettled(settledStop);
+    }
+  }
+
   private hasVisiblyMoved(): boolean {
     return (
+      Math.abs(this.ring.position - this.drawnRingPosition) > VISIBLE_TURN ||
       Math.abs(this.needleSpring.value - this.drawnNeedleAngle) > VISIBLE_TURN ||
       Math.hypot(this.currentLean.x - this.drawnLean.x, this.currentLean.y - this.drawnLean.y) > VISIBLE_TURN
     );
@@ -312,6 +391,9 @@ class ThreeCompassView implements CompassView {
     this.needsDrawing = false;
     this.drawnNeedleAngle = this.needleSpring.value;
     this.needle!.rotation.z = this.needleSpring.value;
+
+    this.drawnRingPosition = this.ring.position;
+    this.medallions.setPosition(this.ring.position);
 
     const { x, y } = this.currentLean;
     this.drawnLean = this.currentLean;
@@ -324,7 +406,7 @@ class ThreeCompassView implements CompassView {
 
   private disposeOf(root: THREE.Object3D): void {
     root.traverse(object => {
-      if (object instanceof THREE.Light) {
+      if (object instanceof THREE.Light || object instanceof THREE.InstancedMesh) {
         object.dispose();
       }
       if (!(object instanceof THREE.Mesh)) {
