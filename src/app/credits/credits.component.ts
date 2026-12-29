@@ -29,6 +29,15 @@ import { IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } fr
         <a href="https://polyhaven.com/a/venice_sunset" target="_blank" rel="noopener">Venice Sunset</a> from Poly
         Haven.
       </p>
+
+      <h2>Lettering</h2>
+      <p>
+        <a href="https://fonts.google.com/specimen/IM+Fell+English+SC" target="_blank" rel="noopener"
+          >IM Fell English SC</a
+        >
+        by Igino Marini, under the
+        <a href="https://openfontlicense.org/" target="_blank" rel="noopener">SIL Open Font License</a>.
+      </p>
     </ion-content>
   `,
   imports: [IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar],

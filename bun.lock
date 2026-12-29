@@ -19,6 +19,7 @@
         "@capacitor/preferences": "9.0.3",
         "@capacitor/status-bar": "9.0.3",
         "@capgo/capacitor-compass": "9.0.2",
+        "@fontsource/im-fell-english-sc": "6.0.0",
         "@ionic/angular": "^9.0.0",
         "ionicons": "^8.1.0",
         "rxjs": "~7.8.0",
@@ -230,6 +231,8 @@
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
+
+    "@fontsource/im-fell-english-sc": ["@fontsource/im-fell-english-sc@6.0.0", "", {}, "sha512-csH6pZuZ7nCHSV5m6Q5L8mAnyn/tNXuMBlD18PAapMkxjTrc2R6zCUVxAgquDgkS6y35vZnwVH7sWgifTxqodA=="],
 
     "@gltf-transform/core": ["@gltf-transform/core@4.5.1", "", { "dependencies": { "property-graph": "^4.1.0" } }, "sha512-OWgBYssKHKoXMIrMb2N20jXqWRnMP9HdtcTFQBEAJtz4P+OOxx5fozl5eAeK7nktIs5uDE/lu4NbkE5VCZaR9g=="],
 

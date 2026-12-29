@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { RING_RADIUS } from './medallions';
+
 const SLAB_SIZE = 5;
 const SLABS_PER_TILE = 8;
 const TILE_REPEATS = 3;
@@ -7,6 +9,13 @@ const TILE_PIXELS = 2048;
 const SLAB_PIXELS = TILE_PIXELS / SLABS_PER_TILE;
 const JOINT_PIXELS = 5;
 const GRAIN_COUNT = 30_000;
+
+const SLATE_ROWS = 4;
+const SLATE_HALF_WIDTH = 1.5;
+const SLATE_JOINT = 0.07;
+const SLATE_SETT_LENGTH = 1.1;
+/** Low enough to look set into the paving. */
+const SLATE_HEIGHT = 0.06;
 
 /** Large square slabs of pink stone, like the plaza's, lying flat at z = 0. */
 export function createPaving(): THREE.Mesh {
@@ -47,6 +56,47 @@ export function createPaving(): THREE.Mesh {
   const paving = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
   paving.receiveShadow = true;
   return paving;
+}
+
+/** The band of small slate setts the medallions sit on, lying at z = 0 around the origin. */
+export function createSlateRing(): THREE.Group {
+  const random = createRandom(11);
+  const innerRadius = RING_RADIUS - SLATE_HALF_WIDTH;
+  const outerRadius = RING_RADIUS + SLATE_HALF_WIDTH;
+  const rowWidth = (outerRadius - innerRadius) / SLATE_ROWS;
+  const joints = new THREE.Mesh(
+    new THREE.RingGeometry(innerRadius, outerRadius, 128),
+    new THREE.MeshStandardMaterial({ color: '#24262a', roughness: 1 }),
+  );
+  joints.position.z = 0.02;
+  joints.receiveShadow = true;
+  const ring = new THREE.Group().add(joints);
+
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+  const colour = new THREE.Color();
+  const sett = new THREE.Object3D();
+  for (let row = 0; row < SLATE_ROWS; row++) {
+    const radius = innerRadius + (row + 0.5) * rowWidth;
+    const settCount = Math.round((Math.PI * 2 * radius) / SLATE_SETT_LENGTH);
+    const length = (Math.PI * 2 * radius) / settCount - SLATE_JOINT;
+    const setts = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(rowWidth - SLATE_JOINT, length, SLATE_HEIGHT),
+      material,
+      settCount,
+    );
+    for (let i = 0; i < settCount; i++) {
+      // Each row is offset by half a sett, so the joints don't line up.
+      const angle = ((i + (row % 2) / 2) / settCount) * Math.PI * 2;
+      sett.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, SLATE_HEIGHT / 2);
+      sett.rotation.z = angle;
+      sett.updateMatrix();
+      setts.setMatrixAt(i, sett.matrix);
+      setts.setColorAt(i, colour.setHSL(0.6, 0.06, 0.13 + random() * 0.08));
+    }
+    setts.receiveShadow = true;
+    ring.add(setts);
+  }
+  return ring;
 }
 
 function createContext(): CanvasRenderingContext2D {

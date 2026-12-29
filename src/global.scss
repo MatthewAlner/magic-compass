@@ -25,6 +25,22 @@
 @import '@ionic/angular/css/text-transformation.css';
 @import '@ionic/angular/css/flex-utils.css';
 
+/* Engraved on the medallions */
+@import '@fontsource/im-fell-english-sc/latin-400.css';
+
+/* For screen readers only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /**
  * Ionic Dark Mode
  * -----------------------------------------------------
