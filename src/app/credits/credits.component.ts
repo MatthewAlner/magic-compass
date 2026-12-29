@@ -3,6 +3,8 @@ import { IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } fr
 
 @Component({
   selector: 'app-credits',
+  // Ionic's class for filling the modal. Without it, the content is squashed under the header.
+  host: { class: 'ion-page' },
   template: `
     <ion-header>
       <ion-toolbar>
