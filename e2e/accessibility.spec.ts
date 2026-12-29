@@ -62,6 +62,9 @@ test.describe('with location allowed', () => {
 
 test('the credits are accessible', async ({ page }) => {
   await openCredits(page);
+  for (const link of await page.locator('app-credits a').all()) {
+    await expect(link).toBeInViewport({ ratio: 1 });
+  }
   await expectNoAxeViolations(page);
 });
 
