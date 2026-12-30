@@ -14,7 +14,9 @@ A free novelty phone app: a realistic compass that points to the nearest Disney 
 - Run unit tests with `ng test --watch false`, adding `--include=<spec file>` for one file. `bun test` starts Bun's own test runner, which can't run these specs.
 - If the e2e tests can't find a browser, run `bunx playwright install chromium`.
 - Prettier owns formatting and ESLint owns code quality. Don't add formatting rules to ESLint.
-- Git hooks are in `lefthook.yml`. If one fails, fix the cause. Don't skip it with `--no-verify`.
+- Git hooks are in `lefthook.yml`, which lists when the push checks run.
+  - If a hook fails, fix the cause.
+  - Never use `--no-verify`, even to delete a branch. Deleting one already skips the checks.
 - Import Ionic components from `@ionic/angular`, as the existing pages do.
 
 ## Angular conventions
