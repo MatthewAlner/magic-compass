@@ -14,6 +14,12 @@ const OUTPUT_FILE = join(PROJECT_FOLDER, 'src/assets/compass/compass.glb');
 /** The original holds three colour versions. This is in the name of every mesh node in the brass one. */
 const BRASS_VERSION = 'low.002_';
 const BRASS_PART_COUNT = 24;
+/**
+ * How the names of the parts left out begin: the cables, their sockets, their leather wrap and a side knob. The steel
+ * plates on the rim have to stay, because the brass under them is painted black.
+ */
+const LEFT_OUT_PARTS = ['Cable_', 'Slot_', 'Material_', 'handle_0_'];
+const LEFT_OUT_PART_COUNT = 7;
 const OUTPUT_NODES = ['Casing', 'Glass', 'Needle'];
 const TEXTURE_SIZE = 2048;
 const TEXTURE_QUALITY = 85;
@@ -73,10 +79,11 @@ class PrepareCompassModel {
     const glass = this.findPart(parts, 'Glass_');
     const needle = this.findPart(parts, 'Pointer_');
     const toCasingSpace = this.invert(core.getWorldMatrix());
+    const leftOut = this.findLeftOutParts(parts);
     const matrices = new Map(parts.map(part => [part, this.multiply(toCasingSpace, part.getWorldMatrix())]));
 
     const casingPrimitives = parts
-      .filter(part => part !== glass && part !== needle)
+      .filter(part => part !== glass && part !== needle && !leftOut.includes(part))
       .flatMap(part => this.bakePosition(part, matrices.get(part)!));
     const casingMesh = document.createMesh('Casing').addPrimitive(joinPrimitives(casingPrimitives));
     const casingNode = document.createNode('Casing').setMesh(casingMesh);
@@ -109,6 +116,14 @@ class PrepareCompassModel {
       throw new Error(`The original has no part named ${namePrefix}`);
     }
     return part;
+  }
+
+  private findLeftOutParts(parts: Node[]): Node[] {
+    const leftOut = parts.filter(part => LEFT_OUT_PARTS.some(namePrefix => part.getName().startsWith(namePrefix)));
+    if (leftOut.length !== LEFT_OUT_PART_COUNT) {
+      throw new Error(`Expected to leave out ${LEFT_OUT_PART_COUNT} parts, but found ${leftOut.length}`);
+    }
+    return leftOut;
   }
 
   private bakePosition(part: Node, matrix: mat4): Primitive[] {

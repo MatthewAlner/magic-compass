@@ -21,6 +21,7 @@ describe('CreditsComponent', () => {
       '"Fantasy Compass" by Mikołaj Michalak (Nillusion) is licensed under Creative Commons Attribution',
     );
     expect(text).toContain('changed for this app');
+    expect(text).toContain('cables and a side knob were removed');
     expect(text).toContain('Poly Haven');
     expect(text).toContain('IM Fell English SC by Igino Marini');
     expect(links.map(link => link.href)).toEqual([

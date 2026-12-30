@@ -24,7 +24,10 @@ import { IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } fr
           >Creative Commons Attribution</a
         >.
       </p>
-      <p>It was changed for this app: one colour version was kept, and its textures were shrunk.</p>
+      <p>
+        It was changed for this app: one colour version was kept, its cables and a side knob were removed, and its
+        textures were shrunk.
+      </p>
 
       <h2>Lighting</h2>
       <p>

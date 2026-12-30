@@ -40,6 +40,7 @@ Models considered:
 ### Compass and needle
 
 - Use the brass version of the model. The red tip points to the park, driven by `pointerDegrees`.
+- The model's cables, their fittings and a side knob are left out, because they made it look steampunk rather than like an old pocket compass. The steel plates on the rim stay, because the brass under them is painted black.
 - The needle moves on a light spring, so it swings past and settles, and always takes the short way round.
 - The printed N is part of the casing. It doesn't point north.
 
@@ -75,7 +76,7 @@ Models considered:
 
 ### Credits
 
-A small information button opens a credits sheet with the line below, a note that the model was changed (one colour version kept, textures shrunk), and a mention of Poly Haven for the lighting image.
+A small information button opens a credits sheet with the line below, a note that the model was changed (one colour version kept, cables and a side knob removed, textures shrunk), and a mention of Poly Haven for the lighting image.
 
 > "Fantasy Compass" (https://skfb.ly/oU9Hv) by Mikołaj Michalak (Nillusion) is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 
@@ -89,7 +90,7 @@ A small information button opens a credits sheet with the line below, a note tha
 - **three.js**, loaded with the compass page rather than at startup. It scored 97 for supply chain and 100 for vulnerability on Socket at 0.188.0.
 - **Tilt comes from browser orientation events on every platform**, because the compass plugin only reports heading. It's a new `SensorSource`, next to the heading and location ones. On iPhone this brings a motion permission prompt, which must be requested directly from the opening tap.
 - **The moving parts are plain functions** (tilt from gravity, springs, ring position), tested without 3D. The drawing sits behind a small class, because the unit tests have no WebGL.
-- **A script prepares the model:** it keeps the brass version, re-centres its parts, leaves the needle separate, and shrinks the textures. The 191 MB original is over GitHub's file limit, so it stays in `reference_images/` and only the result is committed.
+- **A script prepares the model:** it keeps the brass version, leaves out the unwanted parts, re-centres its parts, leaves the needle separate, and shrinks the textures. The 191 MB original is over GitHub's file limit, so it stays in `reference_images/` and only the result is committed.
 - **Everything ships inside the app**, so it works offline. The model and lighting together should stay under 10 MB.
 - **Drawing pauses** when the app is in the background.
 - The e2e tests read the JSON on the page today. They'll check the accessible text instead.

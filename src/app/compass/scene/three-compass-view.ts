@@ -18,7 +18,7 @@ import { NEEDLE_FEEL, stepAngleSpring, withoutWobble } from './spring';
 import { createStarMaterials } from './star-stone';
 
 /** Sizes are listed because servers don't always send them. They only drive the progress bar, so near enough is fine. */
-const MODEL_FILE = { path: 'assets/compass/compass.glb', bytes: 2_724_412 };
+const MODEL_FILE = { path: 'assets/compass/compass.glb', bytes: 2_486_124 };
 const LIGHTING_FILE = { path: 'assets/compass/evening-light.hdr', bytes: 1_440_400 };
 
 const FIELD_OF_VIEW = 30;
