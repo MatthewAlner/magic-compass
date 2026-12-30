@@ -84,6 +84,17 @@ describe('CompassPage', () => {
     expect(findButton('Open the compass')).toBeDefined();
   });
 
+  it('covers the compass until it is opened', async () => {
+    const findInert = () => [...page.querySelectorAll('[inert]')].map(element => element.localName);
+    expect(page.querySelector('.cover')).toBeNull();
+    await finishLoading();
+    expect(page.querySelector('.cover')).not.toBeNull();
+    expect(findInert()).toEqual(['app-compass-scene', 'app-park-picker']);
+    await show({ ...idleReading, status: 'waiting' }, false);
+    expect(page.querySelector('.cover')).toBeNull();
+    expect(findInert()).toEqual([]);
+  });
+
   it('starts within the tap, because iPhones only allow motion access then', async () => {
     await finishLoading();
     findButton('Open the compass')!.click();

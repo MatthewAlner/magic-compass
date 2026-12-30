@@ -12,8 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { IonButton } from '@ionic/angular';
 
+import { BrassButtonComponent } from '../../brass-button/brass-button.component';
 import type { ParkSelection } from '../../settings/settings.service';
 import type { ParkStop } from '../park-stops';
 import type { Tilt } from '../tilt-source';
@@ -66,7 +66,7 @@ const FLICK_MS = 100;
       @if (state() === 'failed') {
         <div class="notice">
           <p>The compass didn't finish loading.</p>
-          <ion-button (click)="load()">Try again</ion-button>
+          <app-brass-button (click)="load()">Try again</app-brass-button>
         </div>
       }
     </div>
@@ -109,7 +109,7 @@ const FLICK_MS = 100;
       background: #f0c674;
     }
   `,
-  imports: [IonButton],
+  imports: [BrassButtonComponent],
 })
 export class CompassSceneComponent {
   readonly pointerDegrees = input.required<number | null>();

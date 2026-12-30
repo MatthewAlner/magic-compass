@@ -52,7 +52,7 @@ test.describe('with location allowed', () => {
     await page.mouse.up();
     await expect(page.locator('.target')).toContainText('Anaheim', { timeout: 15_000 });
 
-    await page.reload();
+    await openCompass(page);
     await expect(page.getByRole('radio', { name: 'Anaheim' })).toBeChecked();
   });
 

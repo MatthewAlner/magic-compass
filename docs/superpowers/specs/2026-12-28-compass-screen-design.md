@@ -62,7 +62,7 @@ Models considered:
 ### States
 
 - **Loading:** a progress bar, and a "Try again" button if a file fails to load.
-- **Idle:** the "Open the compass" button. It stays because iPhones only allow motion access after a tap.
+- **Idle:** a dark cover over the whole scene with the "Open the compass" button, because the compass can't point anywhere yet and a scene that looks ready invites people to play with it. The tap stays because iPhones only allow motion access after one. The credits stay reachable. If the scene failed to load, there's nothing to cover, so the button shows on its own.
 - **Waiting or a problem:** a short message over the scene, with "Try again" when `canStart()` is true. The needle rests until there's a reading.
 - **No tilt reading:** the compass still works and only leans with the thumb.
 

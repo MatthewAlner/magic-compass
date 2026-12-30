@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { IonButton, IonContent, IonIcon, IonModal } from '@ionic/angular';
 import { informationCircleOutline } from 'ionicons/icons';
 
+import { BrassButtonComponent } from '../brass-button/brass-button.component';
 import { CreditsComponent } from '../credits/credits.component';
 import type { ParkSelection } from '../settings/settings.service';
 import { SettingsService } from '../settings/settings.service';
@@ -19,6 +20,7 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
     <ion-content [scrollY]="false">
       <h1 class="visually-hidden">Magic Compass</h1>
       <app-compass-scene
+        [attr.inert]="isCovered() ? '' : null"
         [pointerDegrees]="compass.reading().pointerDegrees"
         [tilt]="compass.tilt()"
         [stops]="stops()"
@@ -27,12 +29,19 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
         (stateChange)="sceneState.set($event)"
       />
 
+      @if (isCovered()) {
+        <div class="cover">
+          <app-brass-button (click)="compass.start()">Open the compass</app-brass-button>
+        </div>
+      }
+
       <ion-button class="credits" fill="clear" shape="round" aria-label="Credits" (click)="isCreditsOpen.set(true)">
         <ion-icon slot="icon-only" aria-hidden="true" [icon]="creditsIcon" />
       </ion-button>
 
       <div class="messages">
         <app-park-picker
+          [attr.inert]="isCovered() ? '' : null"
           [stops]="stops()"
           [selection]="compass.reading().selection"
           (selectionChange)="choosePark($event)"
@@ -56,7 +65,7 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
           }
         </div>
         @if (startText(); as text) {
-          <ion-button (click)="compass.start()">{{ text }}</ion-button>
+          <app-brass-button (click)="compass.start()">{{ text }}</app-brass-button>
         }
       </div>
     </ion-content>
@@ -68,6 +77,14 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
     </ion-modal>
   `,
   styles: `
+    .cover {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgb(30 22 18 / 70%);
+    }
+
     .credits {
       position: absolute;
       top: calc(var(--ion-safe-area-top, 0px) + 0.5rem);
@@ -87,7 +104,7 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
       /* Lets swipes between the messages reach the ring. */
       pointer-events: none;
 
-      ion-button {
+      app-brass-button {
         pointer-events: auto;
       }
 
@@ -105,7 +122,16 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
       }
     }
   `,
-  imports: [CompassSceneComponent, CreditsComponent, IonButton, IonContent, IonIcon, IonModal, ParkPickerComponent],
+  imports: [
+    BrassButtonComponent,
+    CompassSceneComponent,
+    CreditsComponent,
+    IonButton,
+    IonContent,
+    IonIcon,
+    IonModal,
+    ParkPickerComponent,
+  ],
 })
 export class CompassPage {
   protected readonly compass = inject(CompassService);
@@ -121,9 +147,13 @@ export class CompassPage {
   protected readonly targetText = computed(() => describeTarget(this.compass.reading()));
   protected readonly turnText = computed(() => describeTurn(this.compass.reading().pointerDegrees));
   protected readonly problemText = computed(() => describeProblem(this.compass.reading().status));
+  /** Nothing can be used until the opening tap. Without a scene there's nothing to cover, only words. */
+  protected readonly isCovered = computed(
+    () => this.sceneState() === 'ready' && this.compass.reading().status === 'idle',
+  );
   /** Waits for the scene to load or fail. The words are still useful without it. */
   protected readonly startText = computed(() => {
-    if (this.sceneState() === 'loading' || !this.compass.canStart()) {
+    if (this.sceneState() === 'loading' || this.isCovered() || !this.compass.canStart()) {
       return null;
     }
     return this.compass.reading().status === 'idle' ? 'Open the compass' : 'Try again';
