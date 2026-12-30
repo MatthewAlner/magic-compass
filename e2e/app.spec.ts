@@ -20,6 +20,22 @@ test.describe('with location allowed', () => {
     await expect(page.getByText('Paris, 358 km')).toBeVisible();
   });
 
+  test('leans under a thumb and carries on', async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
+    await openCompass(page);
+    await expectTextWhenFacingEast(page, '54° to your right');
+
+    await page.mouse.move(200, 380);
+    await page.mouse.down();
+    await page.mouse.move(300, 450, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    expect(errors).toEqual([]);
+    await expect(page.getByText('Paris, 358 km')).toBeVisible();
+    await expect(page.getByText('54° to your right')).toBeVisible();
+  });
+
   test('remembers the park saved before the app opened', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('CapacitorStorage.parkSelection', 'tokyo'));
     await openCompass(page);

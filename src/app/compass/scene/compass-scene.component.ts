@@ -11,17 +11,33 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { IonButton } from '@ionic/angular';
+
+import type { Tilt } from '../tilt-source';
 
 import type { CompassView } from './compass-view';
 import { CREATE_COMPASS_VIEW } from './compass-view';
 
 export type SceneState = 'loading' | 'ready' | 'failed';
 
+interface Drag {
+  pointerId: number;
+  startX: number;
+  startY: number;
+}
+
 @Component({
   selector: 'app-compass-scene',
   template: `
-    <canvas #canvas aria-hidden="true"></canvas>
+    <canvas
+      #canvas
+      aria-hidden="true"
+      (pointerdown)="startDrag($event)"
+      (pointermove)="continueDrag($event)"
+      (pointerup)="endDrag($event)"
+      (pointercancel)="endDrag($event)"
+    ></canvas>
     @if (state() === 'loading') {
       <div class="notice">
         <p>{{ progressText() }}</p>
@@ -60,6 +76,7 @@ export type SceneState = 'loading' | 'ready' | 'failed';
       display: block;
       width: 100%;
       height: 100%;
+      touch-action: none;
     }
 
     .notice {
@@ -87,6 +104,7 @@ export type SceneState = 'loading' | 'ready' | 'failed';
 })
 export class CompassSceneComponent {
   readonly pointerDegrees = input.required<number | null>();
+  readonly tilt = input.required<Tilt | null>();
   readonly stateChange = output<SceneState>();
 
   protected readonly state = signal<SceneState>('loading');
@@ -102,10 +120,12 @@ export class CompassSceneComponent {
   private readonly isMotionReduced = this.watchReducedMotion();
   /** Changes with every attempt and on leaving, so a slow attempt can tell it's been overtaken. */
   private attempt = 0;
+  private drag: Drag | null = null;
 
   constructor() {
     afterNextRender(() => void this.load());
     effect(() => this.view()?.setPointer(this.pointerDegrees()));
+    effect(() => this.view()?.setTilt(this.tilt()));
     effect(() => this.view()?.setReducedMotion(this.isMotionReduced()));
     inject(DestroyRef).onDestroy(() => this.abandonAttempt());
   }
@@ -139,8 +159,37 @@ export class CompassSceneComponent {
     }
   }
 
+  protected startDrag({ pointerId, clientX, clientY }: PointerEvent): void {
+    const canvas = this.canvas().nativeElement;
+    const { left, top } = canvas.getBoundingClientRect();
+    if (this.drag || !this.view()?.pressCompass(clientX - left, clientY - top)) {
+      return;
+    }
+    // Keeps the drag going when the finger slides over a button or off the edge.
+    canvas.setPointerCapture(pointerId);
+    this.drag = { pointerId, startX: clientX, startY: clientY };
+  }
+
+  protected continueDrag({ pointerId, clientX, clientY }: PointerEvent): void {
+    if (this.drag?.pointerId === pointerId) {
+      const { clientWidth } = this.canvas().nativeElement;
+      this.view()?.dragCompass((clientX - this.drag.startX) / clientWidth, (clientY - this.drag.startY) / clientWidth);
+    }
+  }
+
+  /** Also runs when the system interrupts, such as for a call. */
+  protected endDrag({ pointerId }: PointerEvent): void {
+    if (this.drag?.pointerId === pointerId) {
+      this.drag = null;
+      this.view()?.releaseCompass();
+      // Not every device can do this, and it doesn't matter when it can't.
+      Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+    }
+  }
+
   private abandonAttempt(): number {
     this.view()?.destroy();
+    this.drag = null;
     return ++this.attempt;
   }
 

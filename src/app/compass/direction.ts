@@ -39,6 +39,6 @@ function wrapDegrees(degrees: number): number {
   return ((degrees % 360) + 360) % 360;
 }
 
-function toRadians(degrees: number): number {
+export function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
 }

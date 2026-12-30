@@ -14,7 +14,11 @@ import { CompassSceneComponent } from './scene/compass-scene.component';
   template: `
     <ion-content [scrollY]="false">
       <h1 class="ion-hide-visually">Magic Compass</h1>
-      <app-compass-scene [pointerDegrees]="compass.reading().pointerDegrees" (stateChange)="sceneState.set($event)" />
+      <app-compass-scene
+        [pointerDegrees]="compass.reading().pointerDegrees"
+        [tilt]="compass.tilt()"
+        (stateChange)="sceneState.set($event)"
+      />
 
       <ion-button class="credits" fill="clear" shape="round" aria-label="Credits" (click)="isCreditsOpen.set(true)">
         <ion-icon slot="icon-only" aria-hidden="true" [icon]="creditsIcon" />

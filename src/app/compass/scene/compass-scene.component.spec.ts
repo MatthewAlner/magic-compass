@@ -37,6 +37,7 @@ describe('CompassSceneComponent', () => {
     fixture = TestBed.createComponent(CompassSceneComponent);
     fixture.componentInstance.stateChange.subscribe(state => states.push(state));
     fixture.componentRef.setInput('pointerDegrees', null);
+    fixture.componentRef.setInput('tilt', null);
     element = fixture.nativeElement;
     await settle();
   }
@@ -145,6 +146,63 @@ describe('CompassSceneComponent', () => {
     reducedMotion.dispatchEvent(new Event('change'));
     await settle();
     expect(views[0].setReducedMotion).toHaveBeenLastCalledWith(false);
+  });
+
+  it('passes the tilt on', async () => {
+    await show();
+    fixture.componentRef.setInput('tilt', { pitch: 1, roll: 0.5 });
+    await settle();
+    expect(views[0].setTilt).toHaveBeenLastCalledWith({ pitch: 1, roll: 0.5 });
+  });
+
+  describe('dragging', () => {
+    let canvas: HTMLCanvasElement;
+
+    beforeEach(async () => {
+      await show();
+      canvas = element.querySelector('canvas')!;
+      // jsdom has no layout and no pointer capture.
+      Object.defineProperty(canvas, 'clientWidth', { value: 400 });
+      canvas.setPointerCapture = vi.fn();
+    });
+
+    function send(type: string, pointerId: number, x: number, y: number) {
+      const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+      canvas.dispatchEvent(Object.assign(event, { pointerId }));
+    }
+
+    it.each(['pointerup', 'pointercancel'])('leans the compass until %s', endEvent => {
+      send('pointerdown', 1, 100, 200);
+      expect(views[0].pressCompass).toHaveBeenCalledWith(100, 200);
+      expect(canvas.setPointerCapture).toHaveBeenCalledWith(1);
+      send('pointermove', 1, 140, 180);
+      expect(views[0].dragCompass).toHaveBeenLastCalledWith(0.1, -0.05);
+      send(endEvent, 1, 140, 180);
+      expect(views[0].releaseCompass).toHaveBeenCalledOnce();
+      send('pointermove', 1, 300, 300);
+      expect(views[0].dragCompass).toHaveBeenCalledOnce();
+    });
+
+    it('ignores a second finger', () => {
+      send('pointerdown', 1, 100, 200);
+      send('pointerdown', 2, 150, 200);
+      expect(views[0].pressCompass).toHaveBeenCalledOnce();
+      send('pointermove', 2, 300, 300);
+      expect(views[0].dragCompass).not.toHaveBeenCalled();
+      send('pointerup', 2, 300, 300);
+      expect(views[0].releaseCompass).not.toHaveBeenCalled();
+      send('pointermove', 1, 140, 200);
+      expect(views[0].dragCompass).toHaveBeenCalledOnce();
+    });
+
+    it('does nothing when it starts off the compass', () => {
+      views[0].pressCompass.mockReturnValue(false);
+      send('pointerdown', 1, 5, 5);
+      send('pointermove', 1, 100, 100);
+      send('pointerup', 1, 100, 100);
+      expect(views[0].dragCompass).not.toHaveBeenCalled();
+      expect(views[0].releaseCompass).not.toHaveBeenCalled();
+    });
   });
 
   it('cleans up when destroyed before the view exists', async () => {
