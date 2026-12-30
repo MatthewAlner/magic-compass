@@ -11,19 +11,34 @@ pre-commit:
       run: bunx --no-install prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
 
-# Lefthook skips a push job when it finds no changed files, and deleted files don't count, so a
-# delete-only push would go unchecked. The fixed `files` list stops that. It only takes effect if
-# `run` mentions {files}, which is why each command ends in a shell comment. Keep the quotes: YAML
-# would otherwise drop the comment.
+# When the push checks run:
+# - Pushing commits: yes, even if they only delete files, because that can break the build.
+# - Only deleting branches or tags: no, because no code is sent.
+# - Doing both in one push: yes.
+#
+# When editing the push jobs:
+# - Do keep `files` and the `# {files}` comment. Without them, Lefthook skips a push that only deletes files.
+# - Do keep the quotes around `run`. Without them, YAML drops the `# {files}` comment.
+# - Do keep `use_stdin`. It's how a job sees what is being pushed.
+# - Don't move the check for deleted branches to Lefthook's `skip`. It can't see what is being pushed.
+#
+# To run them by hand: `bunx --no-install lefthook run pre-push < /dev/null`. Without the `< /dev/null`, it waits forever.
+templates:
+  # Git sends a line for each branch or tag, which starts with "(delete)" if it's being deleted.
+  only_deletes_branches: awk '!/^\(delete\)/ { sends_code = 1 } END { exit NR == 0 || sends_code }'
+
 pre-push:
   parallel: true
   jobs:
     - name: lint
       files: echo package.json
-      run: 'bun run lint # {files}'
+      use_stdin: true
+      run: '{only_deletes_branches} || bun run lint # {files}'
     - name: unit tests
       files: echo package.json
-      run: 'bun run test:unit # {files}'
+      use_stdin: true
+      run: '{only_deletes_branches} || bun run test:unit # {files}'
     - name: e2e tests
       files: echo package.json
-      run: 'bun run test:e2e # {files}'
+      use_stdin: true
+      run: '{only_deletes_branches} || bun run test:e2e # {files}'
