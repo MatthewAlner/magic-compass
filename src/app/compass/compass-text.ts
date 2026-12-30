@@ -36,6 +36,6 @@ export function describeTurn(pointerDegrees: number | null): string | null {
   return `${turnDegrees}° to your ${isRight ? 'right' : 'left'}`;
 }
 
-function formatDistance(distanceKm: number): string {
+export function formatDistance(distanceKm: number): string {
   return `${distanceKm.toLocaleString('en-GB')} km`;
 }

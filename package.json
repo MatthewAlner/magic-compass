@@ -34,6 +34,7 @@
     "@capacitor/preferences": "9.0.3",
     "@capacitor/status-bar": "9.0.3",
     "@capgo/capacitor-compass": "9.0.2",
+    "@fontsource/im-fell-english-sc": "6.0.0",
     "@ionic/angular": "^9.0.0",
     "ionicons": "^8.1.0",
     "rxjs": "~7.8.0",

@@ -83,13 +83,13 @@ function findStatus({ isStarted, location, heading }: CompassInputs): CompassSta
 }
 
 function findPark(selection: ParkSelection, location: DeviceLocation): Park {
-  const selectedPark = PARKS.find(park => park.id === selection);
-  return (
-    selectedPark ??
-    PARKS.reduce<Park>(
-      (nearest, park) => (distanceInKm(location, park) < distanceInKm(location, nearest) ? park : nearest),
-      PARKS[0],
-    )
+  return PARKS.find(park => park.id === selection) ?? findNearestPark(location);
+}
+
+export function findNearestPark(location: Coordinates): Park {
+  return PARKS.reduce<Park>(
+    (nearest, park) => (distanceInKm(location, park) < distanceInKm(location, nearest) ? park : nearest),
+    PARKS[0],
   );
 }
 

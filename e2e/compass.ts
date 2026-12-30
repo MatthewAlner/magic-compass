@@ -15,3 +15,8 @@ export async function openCompass(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open the compass' }).click({ timeout: 20_000 });
 }
+
+/** Goes without the 3D compass, which is slow to draw without a graphics card. Everything else still works. */
+export async function skipModel(page: Page): Promise<void> {
+  await page.route('**/compass.glb', route => route.abort());
+}

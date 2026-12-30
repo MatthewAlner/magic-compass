@@ -22,10 +22,13 @@ describe('CreditsComponent', () => {
     );
     expect(text).toContain('changed for this app');
     expect(text).toContain('Poly Haven');
+    expect(text).toContain('IM Fell English SC by Igino Marini');
     expect(links.map(link => link.href)).toEqual([
       'https://skfb.ly/oU9Hv',
       'https://creativecommons.org/licenses/by/4.0/',
       'https://polyhaven.com/a/venice_sunset',
+      'https://fonts.google.com/specimen/IM+Fell+English+SC',
+      'https://openfontlicense.org/',
     ]);
   });
 
