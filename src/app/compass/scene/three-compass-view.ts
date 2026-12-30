@@ -7,6 +7,7 @@ import type { Tilt } from '../tilt-source';
 
 import type { Lean } from './compass-lean';
 import { CompassLean, liftToClear } from './compass-lean';
+import { createCompassRose } from './compass-rose';
 import type { CompassView, CreateCompassView } from './compass-view';
 import { loadEngravingFont } from './engraving';
 import { Medallions } from './medallions';
@@ -14,6 +15,7 @@ import { createPaving, createSlateRing } from './paving';
 import { RingMotion } from './ring-motion';
 import type { Spring } from './spring';
 import { NEEDLE_FEEL, stepAngleSpring, withoutWobble } from './spring';
+import { createStarMaterials } from './star-stone';
 
 /** Sizes are listed because servers don't always send them. They only drive the progress bar, so near enough is fine. */
 const MODEL_FILE = { path: 'assets/compass/compass.glb', bytes: 2_724_412 };
@@ -57,7 +59,8 @@ class ThreeCompassView implements CompassView {
   private drawnLean: Lean = { x: 0, y: 0 };
   private outline: THREE.Vector3[] = [];
 
-  private readonly medallions = new Medallions();
+  private readonly starMaterials = createStarMaterials();
+  private readonly medallions = new Medallions(this.starMaterials);
   private stops: readonly ParkStop[] = [];
   private ring = new RingMotion(0, 0);
   private drawnRingPosition = 0;
@@ -101,11 +104,14 @@ class ThreeCompassView implements CompassView {
 
     this.scene.environment = lighting;
     this.addCompass(model.scene);
-    const paving = createPaving();
-    paving.position.z = -PAVING_DEPTH;
-    const slateRing = createSlateRing();
-    this.medallions.group.position.z = slateRing.position.z = -PAVING_DEPTH;
-    this.surroundings.add(paving, slateRing, this.medallions.group);
+    const plaza = new THREE.Group().add(
+      createPaving(),
+      createCompassRose(this.starMaterials),
+      createSlateRing(),
+      this.medallions.group,
+    );
+    plaza.position.z = -PAVING_DEPTH;
+    this.surroundings.add(plaza);
     this.medallions.setStops(this.stops);
 
     this.fitToContainer();

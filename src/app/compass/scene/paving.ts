@@ -1,37 +1,41 @@
 import * as THREE from 'three';
 
+import { createCanvasContext } from './canvas-context';
 import { RING_RADIUS } from './medallions';
+import { createRandom } from './random';
+import type { Slab } from './slab-layout';
+import { layOutSlabs } from './slab-layout';
 
-const SLAB_SIZE = 5;
-const SLABS_PER_TILE = 8;
-const TILE_REPEATS = 3;
+/** The smallest slab, in proportion to the slate setts. */
+const CELL_SIZE = 0.9;
+const CELLS_PER_TILE = 24;
+const TILE_REPEATS = 6;
 const TILE_PIXELS = 2048;
-const SLAB_PIXELS = TILE_PIXELS / SLABS_PER_TILE;
-const JOINT_PIXELS = 5;
-const GRAIN_COUNT = 30_000;
+const CELL_PIXELS = TILE_PIXELS / CELLS_PER_TILE;
+const JOINT_PIXELS = 6;
+const GRAIN_COUNT = 60_000;
 
-const SLATE_ROWS = 4;
+const SLATE_ROWS = 6;
 const SLATE_HALF_WIDTH = 1.5;
-const SLATE_JOINT = 0.07;
-const SLATE_SETT_LENGTH = 1.1;
+const SLATE_JOINT = 0.08;
+/** The same as a row's width, so the setts are square. */
+const SLATE_SETT_LENGTH = (SLATE_HALF_WIDTH * 2) / SLATE_ROWS;
 /** Low enough to look set into the paving. */
 const SLATE_HEIGHT = 0.06;
 
-/** Large square slabs of pink stone, like the plaza's, lying flat at z = 0. */
+/** A patchwork of large and small slabs of pink stone, like the plaza's, lying flat at z = 0. */
 export function createPaving(): THREE.Mesh {
-  const colour = createContext();
-  const height = createContext();
+  const colour = createCanvasContext(TILE_PIXELS);
+  const height = createCanvasContext(TILE_PIXELS);
   const random = createRandom(7);
-  fill(colour, '#6e625b');
-  fill(height, '#303030');
+  fill(colour, '#968d85');
+  fill(height, '#606060');
 
-  for (let row = 0; row < SLABS_PER_TILE; row++) {
-    for (let column = 0; column < SLABS_PER_TILE; column++) {
-      const slabColour = `hsl(${12 + random() * 6} ${13 + random() * 6}% ${54 + random() * 7}%)`;
-      const slabHeight = 175 + Math.round(random() * 30);
-      drawSlab(colour, column, row, slabColour);
-      drawSlab(height, column, row, `rgb(${slabHeight} ${slabHeight} ${slabHeight})`);
-    }
+  for (const slab of layOutSlabs(CELLS_PER_TILE, random)) {
+    const slabColour = `hsl(${10 + random() * 6} ${13 + random() * 5}% ${50 + random() * 6}%)`;
+    const slabHeight = 175 + Math.round(random() * 30);
+    drawSlab(colour, slab, slabColour);
+    drawSlab(height, slab, `rgb(${slabHeight} ${slabHeight} ${slabHeight})`);
   }
   for (let i = 0; i < GRAIN_COUNT; i++) {
     const x = random() * TILE_PIXELS;
@@ -52,7 +56,7 @@ export function createPaving(): THREE.Mesh {
     bumpScale: 2,
     roughness: 0.85,
   });
-  const size = SLAB_SIZE * SLABS_PER_TILE * TILE_REPEATS;
+  const size = CELL_SIZE * CELLS_PER_TILE * TILE_REPEATS;
   const paving = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
   paving.receiveShadow = true;
   return paving;
@@ -66,7 +70,7 @@ export function createSlateRing(): THREE.Group {
   const rowWidth = (outerRadius - innerRadius) / SLATE_ROWS;
   const joints = new THREE.Mesh(
     new THREE.RingGeometry(innerRadius, outerRadius, 128),
-    new THREE.MeshStandardMaterial({ color: '#24262a', roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: '#8d8b87', roughness: 1 }),
   );
   joints.position.z = 0.02;
   joints.receiveShadow = true;
@@ -88,10 +92,12 @@ export function createSlateRing(): THREE.Group {
       // Each row is offset by half a sett, so the joints don't line up.
       const angle = ((i + (row % 2) / 2) / settCount) * Math.PI * 2;
       sett.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, SLATE_HEIGHT / 2);
-      sett.rotation.z = angle;
+      // Cut by hand, so no two are quite alike.
+      sett.rotation.z = angle + (random() - 0.5) * 0.08;
+      sett.scale.set(0.93 + random() * 0.1, 0.93 + random() * 0.1, 1);
       sett.updateMatrix();
       setts.setMatrixAt(i, sett.matrix);
-      setts.setColorAt(i, colour.setHSL(0.6, 0.06, 0.13 + random() * 0.08));
+      setts.setColorAt(i, colour.setHSL(0.6, 0.06, 0.08 + random() * 0.07));
     }
     setts.receiveShadow = true;
     ring.add(setts);
@@ -99,28 +105,29 @@ export function createSlateRing(): THREE.Group {
   return ring;
 }
 
-function createContext(): CanvasRenderingContext2D {
-  const canvas = document.createElement('canvas');
-  canvas.width = TILE_PIXELS;
-  canvas.height = TILE_PIXELS;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('Could not draw the paving');
-  }
-  return context;
-}
-
 function fill(context: CanvasRenderingContext2D, colour: string): void {
   context.fillStyle = colour;
   context.fillRect(0, 0, TILE_PIXELS, TILE_PIXELS);
 }
 
-function drawSlab(context: CanvasRenderingContext2D, column: number, row: number, colour: string): void {
-  const size = SLAB_PIXELS - JOINT_PIXELS;
+function drawSlab(context: CanvasRenderingContext2D, slab: Slab, colour: string): void {
+  const width = slab.columns * CELL_PIXELS - JOINT_PIXELS;
+  const height = slab.rows * CELL_PIXELS - JOINT_PIXELS;
   context.fillStyle = colour;
-  context.beginPath();
-  context.roundRect(column * SLAB_PIXELS + JOINT_PIXELS / 2, row * SLAB_PIXELS + JOINT_PIXELS / 2, size, size, 5);
-  context.fill();
+  // Drawn again a whole tile back, for the part that carries on over the edge.
+  for (const column of [slab.column, slab.column - CELLS_PER_TILE]) {
+    for (const row of [slab.row, slab.row - CELLS_PER_TILE]) {
+      context.beginPath();
+      context.roundRect(
+        column * CELL_PIXELS + JOINT_PIXELS / 2,
+        row * CELL_PIXELS + JOINT_PIXELS / 2,
+        width,
+        height,
+        4,
+      );
+      context.fill();
+    }
+  }
 }
 
 function createTexture(context: CanvasRenderingContext2D): THREE.CanvasTexture {
@@ -130,13 +137,4 @@ function createTexture(context: CanvasRenderingContext2D): THREE.CanvasTexture {
   texture.repeat.set(TILE_REPEATS, TILE_REPEATS);
   texture.anisotropy = 4;
   return texture;
-}
-
-/** The same numbers every time, so the paving looks the same on every launch. */
-function createRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 16807) % 2147483647;
-    return state / 2147483647;
-  };
 }

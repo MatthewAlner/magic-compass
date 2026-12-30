@@ -59,6 +59,13 @@ Models considered:
 - They stay upright all the way round and lie flat in the stone.
 - Before there's a location, they show names without distances.
 
+### Plaza
+
+- The slabs, setts and medallion stars keep the plaza's proportions to each other, because that is what makes the floor look right. The slate ring is far smaller than the real one, or the medallions would be too small to read and tap.
+- The slabs are a patchwork of large and small ones. Even rows look like a brick wall, and a plain grid of large squares looks like bathroom tiles.
+- Joints are pale, like the plaza's mortar, and the slabs vary only a little in colour, so the floor doesn't compete with the medallions.
+- The plaza's large star lies in the middle, although the compass hides most of it.
+
 ### States
 
 - **Loading:** a progress bar, and a "Try again" button if a file fails to load.
@@ -100,7 +107,6 @@ Four parts, each with its own plan and PR, and each leaving the app working. The
 
 - Texture size and format, within the 10 MB limit and as long as the dial stays sharp.
 - The engraving font: a serif with an open licence, shipped in the app, because Android has no Georgia.
-- The paving pattern. The trial's looked like a brick wall, so aim for larger slabs like the plaza's.
 - Spring strengths, starting from the trial's.
 
 ## Still to check on phones
