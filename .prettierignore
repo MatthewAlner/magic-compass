@@ -1,3 +1,6 @@
+# Scratch files from agent sessions. Their own .gitignore is nested, so Prettier misses it too.
+.superpowers/
+
 # Prettier only reads the root .gitignore, not the ones inside the native
 # projects, so ignore them here to skip Capacitor's copied web build and
 # Gradle's build output.
