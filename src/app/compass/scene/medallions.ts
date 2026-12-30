@@ -2,7 +2,11 @@ import * as THREE from 'three';
 
 import type { ParkStop } from '../park-stops';
 
+import { createCanvasContext } from './canvas-context';
 import { ENGRAVING_PIXELS, engrave, findChangedStops } from './engraving';
+import type { StarShape } from './star';
+import { createStarHalf, createStarTip, createStarTrim } from './star';
+import type { StarMaterials } from './star-stone';
 
 export const RING_RADIUS = 10.6;
 
@@ -13,8 +17,9 @@ const DISC_RADIUS = 1.6;
 const DISC_HEIGHT = 0.25;
 const SETT_COUNT = 34;
 const SETT_RING_RADIUS = 1.78;
-const STAR_REACH = 3.5;
-const STAR_WAIST = 1.9;
+const STAR: StarShape = { reach: 3.7, waist: 2, hasCurvedSides: true };
+const TRIM_WIDTH = 0.05;
+const STAR_HEIGHT = 0.1;
 /** A little beyond the disc, so it's easy to tap. */
 const TAP_RADIUS = 2;
 
@@ -36,13 +41,17 @@ export class Medallions {
   private readonly edgeGeometry = new THREE.CylinderGeometry(DISC_RADIUS, DISC_RADIUS, DISC_HEIGHT, 64, 1, true)
     .rotateX(Math.PI / 2)
     .translate(0, 0, DISC_HEIGHT / 2);
-  private readonly settGeometry = new THREE.BoxGeometry(0.24, 0.29, 0.14);
-  private readonly lightStarGeometry = createStarHalf(1);
-  private readonly darkStarGeometry = createStarHalf(-1);
-  private readonly edgeMaterial = new THREE.MeshStandardMaterial({ color: '#a57a3c', metalness: 0.85, roughness: 0.4 });
-  private readonly settMaterial = new THREE.MeshStandardMaterial({ color: '#4d5158', roughness: 0.8 });
-  private readonly lightStoneMaterial = new THREE.MeshStandardMaterial({ color: '#cbbda6', roughness: 0.85 });
-  private readonly darkStoneMaterial = new THREE.MeshStandardMaterial({ color: '#8f7f70', roughness: 0.85 });
+  private readonly settGeometry = new THREE.BoxGeometry(0.24, 0.25, 0.14);
+  private readonly mortarGeometry = new THREE.RingGeometry(DISC_RADIUS, STAR.waist - TRIM_WIDTH, 64);
+  private readonly rimGeometry = new THREE.RingGeometry(STAR.waist - TRIM_WIDTH, STAR.waist, 64);
+  private readonly lightStarGeometry = createStarHalf(STAR, 1);
+  private readonly darkStarGeometry = createStarHalf(STAR, -1);
+  private readonly trimGeometry = createStarTrim(STAR, TRIM_WIDTH);
+  private readonly tipGeometry = createStarTip(STAR).rotateZ(Math.PI / 2);
+  private readonly settMaterial = new THREE.MeshStandardMaterial({ color: '#34383f', roughness: 0.8 });
+  private readonly mortarMaterial = new THREE.MeshStandardMaterial({ color: '#a5a29c', roughness: 1 });
+
+  constructor(private readonly starMaterials: StarMaterials) {}
 
   /** Returns whether anything looks different now. */
   setStops(stops: readonly ParkStop[]): boolean {
@@ -85,8 +94,8 @@ export class Medallions {
   }
 
   private createMedallion(): Medallion {
-    const picture = createContext();
-    const heights = createContext();
+    const picture = createCanvasContext(ENGRAVING_PIXELS);
+    const heights = createCanvasContext(ENGRAVING_PIXELS);
     const pictureTexture = new THREE.CanvasTexture(picture.canvas);
     pictureTexture.colorSpace = THREE.SRGBColorSpace;
     pictureTexture.anisotropy = 4;
@@ -103,15 +112,28 @@ export class Medallions {
       }),
     );
     disc.position.z = DISC_HEIGHT;
-    const edge = new THREE.Mesh(this.edgeGeometry, this.edgeMaterial);
-    const lightStar = new THREE.Mesh(this.lightStarGeometry, this.lightStoneMaterial);
-    const darkStar = new THREE.Mesh(this.darkStarGeometry, this.darkStoneMaterial);
-    lightStar.position.z = darkStar.position.z = 0.1;
-
-    const group = new THREE.Group().add(disc, edge, lightStar, darkStar, this.createSetts());
+    const edge = new THREE.Mesh(this.edgeGeometry, this.starMaterials.brass);
+    const group = new THREE.Group().add(disc, edge, ...this.createStar(), this.createSetts());
     group.traverse(object => (object.receiveShadow = true));
     edge.castShadow = true;
     return { group, picture, heights, textures: [pictureTexture, heightTexture] };
+  }
+
+  private createStar(): THREE.Mesh[] {
+    const { light, dark, trim, brass } = this.starMaterials;
+    const layers = [
+      { geometry: this.lightStarGeometry, material: light, height: STAR_HEIGHT },
+      { geometry: this.darkStarGeometry, material: dark, height: STAR_HEIGHT },
+      { geometry: this.trimGeometry, material: trim, height: STAR_HEIGHT },
+      { geometry: this.tipGeometry, material: brass, height: STAR_HEIGHT + 0.01 },
+      { geometry: this.mortarGeometry, material: this.mortarMaterial, height: STAR_HEIGHT + 0.01 },
+      { geometry: this.rimGeometry, material: trim, height: STAR_HEIGHT + 0.02 },
+    ];
+    return layers.map(({ geometry, material, height }) => {
+      const layer = new THREE.Mesh(geometry, material);
+      layer.position.z = height;
+      return layer;
+    });
   }
 
   private createSetts(): THREE.InstancedMesh {
@@ -126,32 +148,4 @@ export class Medallions {
     }
     return setts;
   }
-}
-
-function createContext(): CanvasRenderingContext2D {
-  const canvas = document.createElement('canvas');
-  canvas.width = ENGRAVING_PIXELS;
-  canvas.height = ENGRAVING_PIXELS;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('Could not draw the medallions');
-  }
-  return context;
-}
-
-/** One side of each of the star's four points. In two shades of stone, the halves look folded. */
-function createStarHalf(side: 1 | -1): THREE.BufferGeometry {
-  const corners: number[] = [];
-  for (let i = 0; i < 4; i++) {
-    const tipAngle = (i * Math.PI) / 2;
-    const waistAngle = tipAngle + (side * Math.PI) / 4;
-    const tip = [Math.cos(tipAngle) * STAR_REACH, Math.sin(tipAngle) * STAR_REACH, 0];
-    const waist = [Math.cos(waistAngle) * STAR_WAIST, Math.sin(waistAngle) * STAR_WAIST, 0];
-    // Anticlockwise, so that both halves face up.
-    corners.push(0, 0, 0, ...(side === 1 ? [...tip, ...waist] : [...waist, ...tip]));
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
-  geometry.computeVertexNormals();
-  return geometry;
 }
