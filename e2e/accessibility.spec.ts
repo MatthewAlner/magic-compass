@@ -2,13 +2,17 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
+import { faceEast, LONDON, openCompass, SENSOR_PERMISSIONS } from './compass';
+
 async function expectNoAxeViolations(page: Page): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).analyze();
   const problems = violations.map(({ id, help, nodes }) => ({ id, help, elements: nodes.map(node => node.target) }));
   expect(problems).toEqual([]);
 }
 
+/** Goes without the 3D compass, which is hidden behind the credits and slow to draw. */
 async function openCredits(page: Page): Promise<void> {
+  await page.route('**/compass.glb', route => route.abort());
   await page.goto('/');
   await page.getByRole('button', { name: 'Credits' }).click();
   await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
@@ -16,8 +20,40 @@ async function openCredits(page: Page): Promise<void> {
 
 test('the opening page is accessible', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the compass' })).toBeVisible({ timeout: 20_000 });
   await expectNoAxeViolations(page);
+});
+
+test.describe('with location allowed', () => {
+  test.use({ geolocation: LONDON, permissions: SENSOR_PERMISSIONS });
+
+  test('the waiting and problem messages are accessible', async ({ page }) => {
+    // Never answers, so the app keeps waiting until the test refuses it.
+    await page.addInitScript(() => {
+      navigator.geolocation.watchPosition = (_onPosition, onError) => {
+        window.addEventListener('refuse-location', () =>
+          onError?.({ code: 1, message: 'Refused' } as GeolocationPositionError),
+        );
+        return 1;
+      };
+    });
+    await openCompass(page);
+    await expect(page.getByText('Finding your way…')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.evaluate(() => window.dispatchEvent(new Event('refuse-location')));
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('the working compass is accessible', async ({ page }) => {
+    await openCompass(page);
+    await expect(async () => {
+      await faceEast(page);
+      await expect(page.getByText('54° to your right')).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await expectNoAxeViolations(page);
+  });
 });
 
 test('the credits are accessible', async ({ page }) => {
