@@ -8,6 +8,7 @@
   slug: 'magic-compass',
   title: 'Magic Compass',
   tagline: 'Forget north. Follow the magic.',
+  summary: 'A pocket compass that points to the nearest theme park instead of north.',
   description: "A free novelty phone app: a realistic brass compass whose needle points to a theme park instead of north. It finds the nearest of six parks (Anaheim, Orlando, Paris, Tokyo, Hong Kong and Shanghai), or you can swipe the ring of stone medallions around it to pick one, and each medallion shows how many kilometres away its park is.\n\nThe compass is drawn in 3D and leans as you tilt the phone or drag it with a thumb. Everything ships inside the app, so it works offline. It's built with Ionic, Angular and Capacitor, and is meant for the app stores.",
   motivation: "It's a just-for-fun project. I had the idea when I saw the brass plaques set into the ground at Disneyland Paris, each showing how far away another Disney park is, and thought it would be fun to have a digital compass that points to the nearest Disney park, kinda like Jack Sparrow's compass.",
   stage: 'prototype',
