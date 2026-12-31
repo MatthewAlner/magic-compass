@@ -1,0 +1,47 @@
+// Lists this project on the automattech build blog.
+// Run `blog guide project` before making changes: it explains every field, the optional ones included.
+{
+  blog: true,
+  showcase: false,
+  archived: false,
+  id: '4c5b64b8-7289-43c6-afe8-581121e14486',
+  slug: 'magic-compass',
+  title: 'Magic Compass',
+  tagline: 'A pocket compass that points to the nearest theme park instead of north.',
+  description: "A free novelty phone app: a realistic brass compass whose needle points to a theme park instead of north. It finds the nearest of six parks (Anaheim, Orlando, Paris, Tokyo, Hong Kong and Shanghai), or you can swipe the ring of stone medallions around it to pick one, and each medallion shows how many kilometres away its park is.\n\nThe compass is drawn in 3D and leans as you tilt the phone or drag it with a thumb. Everything ships inside the app, so it works offline. It's built with Ionic, Angular and Capacitor, and is meant for the app stores.",
+  motivation: "It's a just-for-fun project. I had the idea when I saw the brass plaques set into the ground at Disneyland Paris, each showing how far away another Disney park is, and thought it would be fun to have a digital compass that points to the nearest Disney park, kinda like Jack Sparrow's compass.",
+  stage: 'prototype',
+  links: {
+    github: 'https://github.com/MatthewAlner/magic-compass',
+  },
+  tags: ['disney', 'mobile-app', 'humour', 'offline'],
+  stack: ['angular', 'ionic', 'capacitor', 'three-js', 'typescript', 'rxjs', 'bun', 'vitest', 'playwright', 'lefthook'],
+  media: {
+    web: {
+      start: 'bun install --frozen-lockfile && bun run start --port 4310',
+      url: 'http://localhost:4310',
+      viewport: 'mobile',
+      beforeEach: 'standInLondon',
+    },
+    items: [
+      {
+        type: 'image',
+        source: 'web',
+        name: 'nearest',
+        path: '/',
+        beforeShot: 'openCompassToNearest',
+        delayMs: 3000,
+        alt: 'A brass compass on stone paving, its needle pointing to Paris, the nearest park',
+      },
+      {
+        type: 'image',
+        source: 'web',
+        name: 'tokyo',
+        path: '/',
+        beforeShot: 'openTiltedCompassToTokyo',
+        delayMs: 3000,
+        alt: 'The compass leaning as the phone tilts, with the Tokyo medallion picked',
+      },
+    ],
+  },
+}
